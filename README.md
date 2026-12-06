@@ -14,7 +14,7 @@ Built for **Homingo Hack Days 2026 · Agents track**. The project is framed arou
 ![Gazebo](https://img.shields.io/badge/Simulation-Gazebo%20Fortress-4B6EAF)
 ![Dashboard](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B)
 ![Local AI](https://img.shields.io/badge/Local%20AI-Ollama%20%7C%20Qwen2.5%3A3B-444444)
-![Tests](https://img.shields.io/badge/Regression%20tests-119%20passed-success)
+![Tests](https://img.shields.io/badge/Regression%20tests-123%20passed-success)
 
 ## Project visuals
 
@@ -43,7 +43,7 @@ The screenshots below are stored in this repository under `docs/images/`.
 - **10-slide pitch deck:** [Open the public PowerPoint](presentations/RoboFix-Edge-2-Homing-Submission-Updated.pptx)
 - **Narrated demo MP4 in this repository:** [Watch / download the 4 December recording](media/robofix-edge-2-voiceover-demo-2026-12-04.mp4)
 
-**Demo context:** the 96-second narrated MP4 is a 4 December capture. Its spoken figures (75.6% earlier map estimate, four earlier goal attempts and 105 tests) are historical, not the latest result. The latest supervised exploration snapshot is 55.5% estimated coverage, two goals attempted and zero verified arrivals. The regression suite was rerun on 5 December with 119 passing tests. The updated pitch deck and the current evidence below take precedence over the older narration. The primary Google Drive screen recording is a separate, shorter dashboard capture.
+**Demo context:** the 96-second narrated MP4 is a 4 December capture. Its spoken figures (75.6% earlier map estimate, four earlier goal attempts and 105 tests) are historical, not the latest result. The latest supervised exploration snapshot is 55.5% estimated coverage, two goals attempted and zero verified arrivals. The core RoboFix suite passed 119 tests; with the two Olostep feature tests included, this PR branch passes 121 tests. The updated pitch deck and the current evidence below take precedence over the older narration. The primary Google Drive screen recording is a separate, shorter dashboard capture.
 
 ## The problem
 
@@ -97,11 +97,11 @@ A read-only bridge imports and summarises AutoFleet navigation experiment CSV re
 
 ## Latest verified evidence
 
-**Regression suite rerun: 5 December 2026**
+**Regression suite rerun: 6 December 2026**
 
     PYTHONPATH=. .venv/bin/python -m pytest -q tests --import-mode=importlib
 
-    119 passed in 0.33s
+    123 passed (including mocked Olostep source-retrieval tests on this branch)
 
 **Latest supervised exploration snapshot: 4 December 2026**
 
@@ -176,7 +176,7 @@ Open http://127.0.0.1:8765 on the same machine. This is a local dashboard, not a
 
     PYTHONPATH=. .venv/bin/python -m pytest -q tests --import-mode=importlib
 
-The 5 December 2026 run completed with **119 passed, 0 failed**. Regression tests validate selected software paths; they do not prove full autonomy or physical robot health.
+The 6 December 2026 PR-branch run completed with **123 passed, 0 failed**, including the mocked Olostep source-retrieval tests. Regression tests validate selected software paths; they do not prove full autonomy or physical robot health.
 
 ## Limitations and responsible use
 
@@ -207,6 +207,14 @@ The 5 December 2026 run completed with **119 passed, 0 failed**. Regression test
 - **Application-side inference:** Ollama serving the local qwen2.5:3b model explains supplied diagnostic evidence.
 - The narrated demo uses computer-generated English voice-over.
 - Open-source libraries, APIs and pre-trained models used by the project are identified in the source, dependency files and project documentation. The participant is responsible for understanding and explaining the submitted implementation.
+
+## Optional Olostep robotics source research (eligibility locked)
+
+An optional Streamlit page is prepared to search allowlisted official ROS 2, Nav2, Gazebo and SLAM Toolbox sources using Olostep Search with Markdown page scraping. It displays supporting page excerpts, source URLs, retrieval status, a UTC retrieval-run timestamp, and items requiring human review. URLs without returned page content are marked unavailable rather than presented as evidence.
+
+**Privacy boundary:** only the general public research question is sent to the search service. The integration does not inspect or attach ROS diagnostics, node/topic inventories, telemetry, logs, sensor data, robot state, uploaded files or private project records. Do not paste private data into the research question.
+
+The live feature remains disabled pending written clarification of Olostep's conflicting age-eligibility language and any required guardian permission. No API request is made by automated tests. See [the integration notes](docs/OLOSTEP_ROBOTICS_RESEARCH.md).
 
 ## Author
 

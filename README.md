@@ -14,7 +14,7 @@ Built for **Homingo Hack Days 2026 · Agents track**. The project is framed arou
 ![Gazebo](https://img.shields.io/badge/Simulation-Gazebo%20Fortress-4B6EAF)
 ![Dashboard](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B)
 ![Local AI](https://img.shields.io/badge/Local%20AI-Ollama%20%7C%20Qwen2.5%3A3B-444444)
-![Tests](https://img.shields.io/badge/Regression%20tests-121%20passed-success)
+![Tests](https://img.shields.io/badge/Regression%20tests-123%20passed-success)
 
 ## Homingo submission links
 
@@ -77,11 +77,11 @@ A read-only bridge imports and summarises AutoFleet navigation experiment CSV re
 
 ## Latest verified evidence
 
-**Regression suite rerun: 5 December 2026**
+**Regression suite rerun: 6 December 2026**
 
     PYTHONPATH=. .venv/bin/python -m pytest -q tests --import-mode=importlib
 
-    121 passed in 0.38s (including two Olostep feature tests on this branch)
+    123 passed (including mocked Olostep source-retrieval tests on this branch)
 
 **Latest supervised exploration snapshot: 4 December 2026**
 
@@ -156,7 +156,7 @@ Open http://127.0.0.1:8765 on the same machine. This is a local dashboard, not a
 
     PYTHONPATH=. .venv/bin/python -m pytest -q tests --import-mode=importlib
 
-The 5 December 2026 PR-branch run completed with **121 passed, 0 failed** (119 core RoboFix tests plus two Olostep feature tests). Regression tests validate selected software paths; they do not prove full autonomy or physical robot health.
+The 6 December 2026 PR-branch run completed with **123 passed, 0 failed**, including the mocked Olostep source-retrieval tests. Regression tests validate selected software paths; they do not prove full autonomy or physical robot health.
 
 ## Limitations and responsible use
 
@@ -188,9 +188,13 @@ The 5 December 2026 PR-branch run completed with **121 passed, 0 failed** (119 c
 - The narrated demo uses computer-generated English voice-over.
 - Open-source libraries, APIs and pre-trained models used by the project are identified in the source, dependency files and project documentation. The participant is responsible for understanding and explaining the submitted implementation.
 
-## Optional Olostep robotics research (eligibility locked)
+## Optional Olostep robotics source research (eligibility locked)
 
-An optional Streamlit research page is included for source-backed ROS 2, Gazebo, SLAM Toolbox and Nav2 questions. It is **disabled by default** and does not execute commands, publish ROS messages or send navigation goals. It requires both a private `OLOSTEP_API_KEY` and an explicit eligibility setting. Do not create an Olostep account, redeem credits, configure a key or make requests until Olostep confirms the applicable age requirements in writing and a parent or guardian has provided express permission. See [the integration and eligibility notes](docs/OLOSTEP_ROBOTICS_RESEARCH.md).
+An optional Streamlit page is prepared to search allowlisted official ROS 2, Nav2, Gazebo and SLAM Toolbox sources using Olostep Search with Markdown page scraping. It displays supporting page excerpts, source URLs, retrieval status, a UTC retrieval-run timestamp, and items requiring human review. URLs without returned page content are marked unavailable rather than presented as evidence.
+
+**Privacy boundary:** only the general public research question is sent to the search service. The integration does not inspect or attach ROS diagnostics, node/topic inventories, telemetry, logs, sensor data, robot state, uploaded files or private project records. Do not paste private data into the research question.
+
+The live feature remains disabled pending written clarification of Olostep's conflicting age-eligibility language and any required guardian permission. No API request is made by automated tests. See [the integration notes](docs/OLOSTEP_ROBOTICS_RESEARCH.md).
 
 ## Author
 

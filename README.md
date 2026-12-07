@@ -15,6 +15,7 @@ Built for **Homingo Hack Days 2026 · Agents track**. The project is framed arou
 ![Dashboard](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B)
 ![Local AI](https://img.shields.io/badge/Local%20AI-Ollama%20%7C%20Qwen2.5%3A3B-444444)
 ![Tests](https://img.shields.io/badge/Regression%20tests-119%20passed-success)
+https://drive.google.com/file/d/1opAtQP-sXVWfhfqBv4QZ3DPltdZgkDo5/view?usp=share_link
 
 ## Project visuals
 

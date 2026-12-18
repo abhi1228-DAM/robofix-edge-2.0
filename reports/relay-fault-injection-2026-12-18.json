@@ -1,0 +1,199 @@
+{
+  "title": "Robofix isolated velocity-relay fault injection",
+  "run_utc": "2026-12-18T08:04:21Z",
+  "branch": "judges-feedback/fixes",
+  "test_scope": {
+    "ros_domain_id": 77,
+    "isolation": "Dedicated ROS 2 DDS domain; active Gazebo/Nav2 domain remained ROS_DOMAIN_ID=0.",
+    "physical_hardware": false,
+    "simulator_motion": false,
+    "injected_command": {
+      "linear_x_mps": 0.05,
+      "angular_z_radps": 0
+    },
+    "note": "The nonzero command was published only inside the isolated test domain. The isolated relay's /model/vehicle_blue/cmd_vel output had no connection to the simulation bridge or physical hardware."
+  },
+  "result": {
+    "passed": 5,
+    "total": 5
+  },
+  "cases": [
+    {
+      "case": "missing_lidar",
+      "expected_status": "BLOCKED: lidar is UNAVAILABLE",
+      "observed_status": "BLOCKED: lidar is UNAVAILABLE",
+      "observed_outputs_last": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "blocked_reason_matched": true,
+      "all_observed_outputs_zero": true,
+      "passed": true
+    },
+    {
+      "case": "stale_lidar",
+      "expected_status": "BLOCKED: lidar is STALE",
+      "observed_status": "BLOCKED: lidar is STALE",
+      "observed_outputs_last": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "blocked_reason_matched": true,
+      "all_observed_outputs_zero": true,
+      "passed": true
+    },
+    {
+      "case": "stale_odometry",
+      "expected_status": "BLOCKED: odometry is STALE",
+      "observed_status": "BLOCKED: odometry is STALE",
+      "observed_outputs_last": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "blocked_reason_matched": true,
+      "all_observed_outputs_zero": true,
+      "passed": true
+    },
+    {
+      "case": "missing_odometry",
+      "expected_status": "BLOCKED: odometry is UNAVAILABLE",
+      "observed_status": "BLOCKED: odometry is UNAVAILABLE",
+      "observed_outputs_last": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "blocked_reason_matched": true,
+      "all_observed_outputs_zero": true,
+      "passed": true
+    },
+    {
+      "case": "missing_costmap",
+      "expected_status": "BLOCKED: costmap is UNAVAILABLE",
+      "observed_status": "BLOCKED: costmap is UNAVAILABLE",
+      "observed_outputs_last": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "blocked_reason_matched": true,
+      "all_observed_outputs_zero": true,
+      "passed": true
+    }
+  ],
+  "post_test_check": {
+    "live_relay_node_visible_in_domain_0": true,
+    "nav2_controller_and_planner_visible_in_domain_0": true,
+    "containers_running": [
+      "robofix-nav2",
+      "robofix-slam",
+      "autofleet-desktop"
+    ],
+    "isolated_test_processes_stopped": true,
+    "final_stationary_preflight": {
+      "verify_autonomy_exit_code": 0,
+      "odometry_linear_mps": 0.0,
+      "odometry_angular_radps": 0.0,
+      "local_costmap": "160x160 at 0.05 m resolution",
+      "high_cost_cells_ge_90_inside_footprint": 2,
+      "highest_reported_inside_footprint_cost": 99,
+      "nearest_cost_99_cell_clearance_outside_footprint_m": 0.02,
+      "hard_lethal_cells_cost_100": 0,
+      "operator_note": "Keep the simulator stationary and inspect/reposition/refresh the local costmap before any further navigation goal; this close inflated-cell reading is not cleared by the fault-injection result."
+    }
+  },
+  "limitations": [
+    "This validates the isolated relay's fail-closed response to missing/stale inputs; it is not a test of physical robot behavior.",
+    "The deliberately missing TF transform in the isolated harness was not used as a pass criterion; each case passed on the earlier sensor freshness gate reason.",
+    "No obstacle-course, frontier-exploration, recovery, or real-hardware tests were performed in this run.",
+    "The final stationary preflight showed two cost-99 cells within the footprint and a nearby cost-99 cell reported 0.020 m outside it. Although the autonomy verification script exited successfully and odometry was zero, this is a caution: do not start another navigation trial until the footprint/costmap is inspected and clearance is re-established."
+  ],
+  "follow_up_clearance_audit": {
+    "performed_utc": "2026-12-18T08:04Z onward",
+    "method": "Read-only live ROS 2 audit of local costmap, odometry, filtered LiDAR and TF; no navigation action or velocity command sent.",
+    "robot_pose_in_vehicle_blue_odom": {
+      "x_m": 1.616,
+      "y_m": 0.485,
+      "yaw_rad": 0.781
+    },
+    "robot_velocity": {
+      "linear_mps": 0.0,
+      "angular_radps": 0.0
+    },
+    "local_costmap": {
+      "width": 160,
+      "height": 160,
+      "resolution_m": 0.05,
+      "frame": "vehicle_blue/odom"
+    },
+    "relay_footprint_gate": {
+      "threshold": 90,
+      "high_cost_cells_inside": 2,
+      "unknown_cells_inside": 0,
+      "hard_lethal_cells_inside": 0,
+      "status": "BLOCKED"
+    },
+    "nearest_high_cost_cell_outside_footprint": {
+      "cost": 99,
+      "clearance_m": 0.02,
+      "drive_axle_frame_xy_m": [
+        0.32,
+        -0.614
+      ]
+    },
+    "front_scan_min_range_m": 0.951,
+    "latest_sensor_freshness": {
+      "costmap_receive_age_s": 0.001,
+      "costmap_stamp_age_s": 0.001,
+      "odometry_receive_age_s": 0.022,
+      "odometry_stamp_age_s": 0.022,
+      "lidar_receive_age_s": 0.016,
+      "lidar_stamp_age_s": 0.022
+    },
+    "strict_preflight": {
+      "exit_code": 2,
+      "result": "FAIL as intended",
+      "reason": "Two cost>=90 cells are inside the configured footprint; relay would block motion."
+    },
+    "interpretation": "The robot is stationary and sensor data is currently fresh. Two cost-99 inflation cells overlap the configured physical footprint, so the relay blocks motion. No cost-100 cell overlaps the footprint. Nearby high-cost cells align with live LiDAR endpoints, indicating a real detected surface; the 0.020 m measurement is to an inflated cell, not to the physical obstacle. The obstacle identity and exact physical clearance remain unverified.",
+    "action_taken": "Updated deployment/physical_ai/scripts/preflight_nav2.py to match the relay threshold (>=90), reject unknown cells inside the footprint, and check both receive-time and ROS header-stamp freshness using relay limits. This removes the previous false-green preflight.",
+    "navigation_goal_sent": false,
+    "motion_command_sent_to_live_domain": false,
+    "scan_costmap_correlation": {
+      "scan_frame": "vehicle_blue/lidar_link",
+      "costmap_frame": "vehicle_blue/odom",
+      "scan_endpoints_projected": 355,
+      "observed_alignment": "High-cost costmap cells align with live filtered-LiDAR endpoints; sample cost-100 cell at [2.575, 0.175] m matched a scan endpoint at [2.580, 0.173] m with 0.006 m separation.",
+      "interpretation": "This supports a real nearby detected surface rather than an isolated stale costmap ghost. The 0.020 m figure is clearance from an inflated cost-99 cell to the footprint boundary, not measured physical-obstacle clearance. No cost-100 cell was found inside the physical footprint.",
+      "obstacle_identity": "Not conclusively identified from this read-only correlation; do not label it as a specific arena wall or prop."
+    }
+  }
+}

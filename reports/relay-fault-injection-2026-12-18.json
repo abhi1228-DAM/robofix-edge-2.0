@@ -195,5 +195,80 @@
       "interpretation": "This supports a real nearby detected surface rather than an isolated stale costmap ghost. The 0.020 m figure is clearance from an inflated cost-99 cell to the footprint boundary, not measured physical-obstacle clearance. No cost-100 cell was found inside the physical footprint.",
       "obstacle_identity": "Not conclusively identified from this read-only correlation; do not label it as a specific arena wall or prop."
     }
+  },
+  "obstacle_identification_audit": {
+    "performed_utc": "2026-12-18T08:20:04Z",
+    "method": "Read-only alignment of the live Gazebo model pose, ROS odom-to-drive_axle TF, SDF collision geometry, and the previously recorded live LiDAR/costmap endpoint. No navigation goal or velocity command was sent.",
+    "robot_state": {
+      "gazebo_model_pose_world_xyz_m": [
+        1.34022,
+        1.68753,
+        0.325004
+      ],
+      "yaw_rad": 0.780906,
+      "odom_drive_axle_pose_xy_m": [
+        1.616,
+        0.485
+      ],
+      "odom_drive_axle_yaw_rad": 0.780906,
+      "latest_odometry_twist": {
+        "linear_x_mps": 0.0,
+        "angular_z_radps": 0.0
+      },
+      "physical_hardware": false
+    },
+    "frame_alignment": {
+      "sdf_chassis_x_from_model_m": -0.151427,
+      "tf_drive_axle_x_from_chassis_m": 0.706,
+      "derived_drive_axle_x_from_model_m": 0.554573,
+      "derived_gazebo_world_drive_axle_xy_m": [
+        1.73412,
+        2.077907
+      ],
+      "derived_world_minus_odom_translation_xy_m": [
+        0.11812,
+        1.592907
+      ],
+      "note": "World-to-odom translation is derived by matching the SDF model/link chain to the reported ROS drive_axle TF. Geometry comparisons are for this simulator state."
+    },
+    "identified_obstacle": {
+      "model": "obstacle_a",
+      "sdf_collision_shape": "axis-aligned box, 1.0 m x 1.2 m x 0.9 m",
+      "sdf_world_center_xy_m": [
+        3.2,
+        2.0
+      ],
+      "sdf_west_face_world_x_m": 2.7,
+      "west_face_odom_x_m": 2.58188,
+      "west_face_odom_y_range_m": [
+        -0.192907,
+        1.007093
+      ],
+      "correlated_lidar_endpoint_odom_xy_m": [
+        2.575,
+        0.175
+      ],
+      "endpoint_to_predicted_face_delta_m": [
+        -0.00688,
+        0.0
+      ],
+      "identification_confidence": "Strong simulator-model correlation: the endpoint lies within the obstacle face span and about 7.5 mm on its free-space side."
+    },
+    "clearance_and_safety_interpretation": {
+      "modeled_obstacle_to_configured_footprint_clearance_m": 0.27061,
+      "local_costmap_inflation_radius_m": 0.3,
+      "footprint_padding_m": 0.03,
+      "combined_inflation_and_padding_m": 0.33,
+      "high_cost_cells_ge_90_inside_footprint": 2,
+      "hard_lethal_cells_cost_100_inside_footprint": 0,
+      "interpretation": "The modeled obstacle surface is about 0.271 m from the footprint, inside the configured 0.33 m inflation-plus-padding envelope. The high-cost footprint overlap and relay BLOCKED state are therefore consistent with obstacle_a, not evidence of a confirmed physical collision. Do not weaken the relay threshold.",
+      "clearance_type": "Calculated from simulator SDF collision geometry and inferred frame alignment; not an independent physical measurement."
+    },
+    "actions": {
+      "navigation_goal_sent": false,
+      "live_velocity_command_sent": false,
+      "robot_repositioned": false,
+      "next_gate": "Keep stationary until a safe repositioning/clearance procedure is explicitly planned and the strict preflight passes; only then consider obstacle-course and recovery benchmarks."
+    }
   }
 }

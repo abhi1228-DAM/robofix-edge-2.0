@@ -60,3 +60,27 @@ diagnostic-fixture and navigation-evaluation tests. Its current Python-only
 suite contains **143 tracked tests**. These tests do not establish live Gazebo
 or physical-robot performance. The Docker/Gazebo runtime changes require a
 separate run with Docker Desktop available.
+
+
+## New runtime validation — 18 December 2026
+
+The new judges-feedback branch was run on the local ARM64 Mac with Docker
+Desktop. The pinned AutoFleet-Edge navigation package compiled, the single
+Gazebo robot and ROS-Gazebo bridge started, and LiDAR self-filter, SLAM Toolbox,
+the live map snapshot monitor and all seven Nav2 lifecycle nodes became active.
+The read-only verification passed the live TF chain, map/sensor topics and
+stationary footprint preflight.
+
+A separate bounded Nav2 benchmark ran five 0.20 m straight-line simulation
+goals. All five were independently verified by action result, final
+position tolerance, fresh sensor data, clear footprint and stationary final
+odometry: **5/5 verified arrivals (100%)**. Median final position error was
+0.0988 m and median elapsed time was 2.062 s. The operator-stop relay also
+reported BLOCKED when asserted and IDLE after it was cleared.
+
+Raw trial evidence is reports/nav2-goal-trials-2026-12-18.csv, with the
+summary in reports/nav2-goal-evaluation-2026-12-18.json.
+
+This is a short straight-line simulation benchmark. It does not replace the
+earlier frontier-exploration result (55.5% estimated coverage and zero
+verified frontier arrivals), and it does not establish physical-robot safety.

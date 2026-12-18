@@ -58,7 +58,7 @@ The judges-feedback/fixes branch addresses the review findings:
 - A labelled synthetic diagnostic fixture suite and confusion-matrix report are provided. These measure deterministic rule behaviour on the included fixtures only, not Qwen or real-world diagnostic accuracy.
 - The Nav2 benchmark now counts a goal as verified only when the action succeeds, final pose error meets the live tolerance, sensors remain fresh, the footprint is clear, and odometry confirms a stop.
 
-**Runtime status:** Python tests, compilation and Compose configuration validation pass locally. Docker Desktop was unavailable during this update, so the new container build, live relay and Gazebo navigation trials have not yet been runtime-verified. Run the bootstrap and evaluation scripts on a machine with Docker running before claiming these runtime improvements as demonstrated.
+**Runtime validation (18 December 2026):** the ARM64 Docker image built successfully; the pinned AutoFleet package compiled; single-robot Gazebo, LiDAR self-filter, SLAM Toolbox and all seven Nav2 lifecycle nodes started. Read-only verification confirmed the TF chain, live odometry/LiDAR/clock, occupancy map and clear stationary footprint. Five short 0.20 m straight-line Nav2 goals then achieved **5/5 verified arrivals** (100%; median final position error 0.0988 m; median time 2.062 s). Each trial ended with fresh sensors, a clear footprint and stationary odometry. The operator-stop relay was also live-tested: it reported BLOCKED on stop and IDLE after clearing. These results are simulation-only and do not establish frontier-exploration or physical-robot performance.
 
 ## The problem
 
@@ -139,7 +139,7 @@ Short bounded pose trials and additional runtime checks are recorded in the proj
 - **Python regression suite:** 143 passed, 0 failed on the judges-feedback branch (the separate untracked Olostep research test is excluded).
 - **Deterministic diagnostic fixtures:** 10/10 labelled synthetic cases matched expected resource and telemetry outcomes. This is fixture consistency, not real-world diagnostic accuracy.
 - **Qwen explanation rubric:** 6/7 synthetic cases passed with qwen2.5:3b. One overall-status contradiction is retained in the report; the application guard replaces contradictory output with deterministic findings.
-- **Navigation evaluation:** a new bounded Nav2 benchmark records verified arrival only when the action result, live tolerance, fresh sensors, clear footprint and stationary odometry agree. It has not yet been run because Docker Desktop was unavailable during this update.
+- **Navigation evaluation:** five bounded 0.20 m Nav2 simulation goals achieved **5/5 verified arrivals**. See the raw CSV and summary JSON under reports/. This is a short straight-line test, not a full exploration or physical-robot result.
 
 Reports: [diagnostic fixture evaluation](reports/diagnostic-fixture-evaluation-2026-12-18.json) · [Qwen explanation evaluation](reports/qwen-explanation-evaluation-2026-12-18.json).
 
@@ -205,7 +205,7 @@ The original 5 December 2026 local run reported 119 tests, but that count includ
 ## Limitations and responsible use
 
 - Simulation-only prototype; no physical robot has been tested.
-- The latest exploration attempt was incomplete: 55.5% estimated coverage, two goals attempted and zero verified arrivals.
+- The earlier supervised frontier-exploration run remains a separate historical result: 55.5% estimated coverage, two frontier goals attempted and zero verified frontier arrivals. A later, separate short straight-line Nav2 benchmark achieved 5/5 verified waypoint arrivals; these two metrics must not be conflated.
 - Long-route and multi-obstacle navigation are not established as reliable.
 - The saved occupancy maps are partial, not complete arena maps.
 - AI explanations are advisory and may be wrong; possible causes are not confirmed root causes.

@@ -75,3 +75,13 @@
 - The robot was stopped by the operator; the stop was acknowledged and measured velocity returned to zero.
 - Results are from simulation only. No physical robot or hardware safety validation is claimed.
 - Upload the MP4 and PowerPoint to the exact Homingo submission fields and verify both links from a logged-out browser.
+
+
+## 18 December Nav2 waypoint validation
+
+The updated judges-feedback branch has a separate five-trial short straight-line
+Nav2 simulation result: five out of five verified waypoint arrivals, with
+fresh sensor data, clear final footprint and stationary final odometry. This
+does not change the historical 55.5% frontier-exploration result or the older
+recording; those are different experiments. Use the raw trial CSV and JSON
+summary in reports/ when presenting the newer result.

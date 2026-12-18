@@ -75,3 +75,14 @@ The repository contains the prepared submission assets, but the participant must
 - The remaining failure was a contradictory overall status (NORMAL) despite a per-topic HIGH odometry result. It is recorded in reports/qwen-explanation-evaluation-2026-12-18.json.
 - The application now applies deterministic guardrails before displaying resource, telemetry and log explanations. The model output remains advisory; deterministic findings are authoritative.
 - This small synthetic rubric result is not general diagnostic accuracy, unseen-fault performance or physical-robot validation.
+
+
+## New runtime validation — 18 December 2026
+
+- Reproducible ARM64 ROS 2 Humble / Gazebo Fortress container built and started.
+- Pinned AutoFleet package compiled; single-robot Gazebo bridge, LiDAR self-filter, SLAM Toolbox and all seven Nav2 lifecycle nodes became active.
+- Read-only verification passed the live TF chain, map publication, sensor topics and stationary full-footprint preflight.
+- Five short straight-line 0.20 m Nav2 simulation goals achieved **5/5 verified arrivals**; median final position error **0.0988 m** and median elapsed time **2.062 s**.
+- Live operator-stop relay check reported BLOCKED on stop and IDLE after clearing.
+- Raw evidence: reports/nav2-goal-trials-2026-12-18.csv; summary: reports/nav2-goal-evaluation-2026-12-18.json.
+- Scope limitation: this is not a frontier-exploration or obstacle-course benchmark and is not a physical-robot safety claim. Keep the earlier 55.5% / zero frontier-arrival result as a separate historical exploration result.

@@ -1,0 +1,33 @@
+{
+  "evaluation_date": "2026-12-18",
+  "environment": "RoboFix Edge 2.0, ROS 2 Humble, Gazebo Fortress, Nav2, simulation only",
+  "trial_type": "short straight-line NavigateToPose goals",
+  "requested_distance_m": 0.2,
+  "configured_xy_goal_tolerance_m": 0.12,
+  "runtime_checks": [
+    "all seven Nav2 lifecycle nodes active",
+    "SLAM Toolbox and occupancy-grid map publishing",
+    "fresh map, odometry and LiDAR data",
+    "verified map/odom/drive-axle/chassis/LiDAR TF chain",
+    "full current robot footprint clear",
+    "final odometry confirms stationary state"
+  ],
+  "metrics": {
+    "attempts": 5,
+    "nav2_action_successes": 5,
+    "verified_goal_arrivals": 5,
+    "verified_success_rate": 1.0,
+    "median_verified_position_error_m": 0.0988,
+    "median_verified_elapsed_s": 2.062,
+    "action_status_counts": {
+      "SUCCEEDED": 5
+    },
+    "all_verified": true
+  },
+  "raw_trials_csv": "reports/nav2-goal-trials-2026-12-18.csv",
+  "limitations": [
+    "Only five short straight-line simulation goals were evaluated.",
+    "This does not establish frontier-exploration coverage or obstacle-course performance.",
+    "This does not establish physical-robot performance or safety."
+  ]
+}

@@ -32,3 +32,43 @@ verified success rate, median verified position error and median verified time.
 
 Do not report an action status alone as proof of arrival. Do not run this benchmark
 on physical hardware.
+
+
+## Recorded simulation run — 18 December 2026
+
+The reproducible environment was started on an Apple Silicon Mac. The pinned
+AutoFleet navigation package compiled successfully, and the single-robot
+Gazebo world, bridge, LiDAR self-filter, SLAM Toolbox and all seven Nav2
+lifecycle nodes became active. Read-only verification also passed the
+map/odom/drive-axle/chassis/LiDAR TF chain and the stationary full-footprint
+preflight.
+
+Five consecutive 0.20 m straight-line Nav2 goals were evaluated:
+
+| Metric | Result |
+|---|---:|
+| Attempts | 5 |
+| Nav2 action successes | 5 |
+| Verified goal arrivals | 5 |
+| Verified success rate | 100% |
+| Median final position error | 0.0988 m |
+| Median elapsed time | 2.062 s |
+| Stationary final odometry | 5/5 |
+| Clear final footprint | 5/5 |
+
+Every result was counted as verified only after the action succeeded, final
+position error met the active 0.12 m Nav2 tolerance, final sensor streams were
+fresh, the current footprint was clear, and odometry confirmed that the robot
+had stopped.
+
+Evidence files:
+- reports/nav2-goal-trials-2026-12-18.csv — raw per-trial measurements.
+- reports/nav2-goal-evaluation-2026-12-18.json — summary and evaluation scope.
+
+The operator-stop relay was also exercised without sending a movement goal:
+the relay reported BLOCKED: operator stop is active, then
+IDLE: operator stop cleared; safety gates still apply.
+
+These results apply only to five short, straight-line goals in Gazebo. They do
+not demonstrate long-range navigation, frontier-exploration coverage,
+obstacle-course performance, or physical-robot safety.

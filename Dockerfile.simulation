@@ -18,5 +18,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3-rosdep \
     && rm -rf /var/lib/apt/lists/*
 
-USER ubuntu
+# The upstream VNC entrypoint remains root; the ROS build/exec steps use this user.
+RUN groupadd ubuntu \
+    && useradd --create-home --gid ubuntu --shell /bin/bash ubuntu \
+    && chown -R ubuntu:ubuntu /home/ubuntu
+
 WORKDIR /home/ubuntu

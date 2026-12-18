@@ -1,3 +1,5 @@
+name: robofix-ai
+
 services:
   autofleet-desktop:
     build:

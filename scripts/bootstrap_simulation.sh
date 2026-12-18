@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="$ROOT/compose.simulation.yaml"
+COMPOSE_PROJECT="robofix-ai"
+SIM_CONTAINER="autofleet-desktop"
 AUTOFLEET_REPO="https://github.com/abhi1228-DAM/autofleet-edge.git"
 AUTOFLEET_BRANCH="feature/physical-ai-integration"
 AUTOFLEET_REF="0637d56029a7e1c0c3bacf493c0c27018eff32c5"
@@ -61,8 +63,25 @@ test -f "$AUTOFLEET_PACKAGE/package.xml" || {
   exit 1
 }
 
+# Preserve an old manually-created container that happens to use the same name.
+# Never stop or delete a running foreign container automatically.
+if docker inspect "$SIM_CONTAINER" >/dev/null 2>&1; then
+  existing_project="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$SIM_CONTAINER" 2>/dev/null || true)"
+  existing_state="$(docker inspect -f '{{.State.Status}}' "$SIM_CONTAINER" 2>/dev/null || true)"
+  if [[ "$existing_project" != "$COMPOSE_PROJECT" ]]; then
+    if [[ "$existing_state" == "running" ]]; then
+      echo "ERROR: A running container named '$SIM_CONTAINER' belongs to another setup (project: ${existing_project:-unmanaged})." >&2
+      echo "Stop and rename that container manually after checking its data; bootstrap will not interrupt it." >&2
+      exit 1
+    fi
+    legacy_name="${SIM_CONTAINER}-legacy-$(date -u +%Y%m%dT%H%M%SZ)"
+    echo "Preserving the stopped foreign container as '$legacy_name'..."
+    docker rename "$SIM_CONTAINER" "$legacy_name"
+  fi
+fi
+
 echo "Building/starting the reproducible ROS 2 + Gazebo simulation container..."
-docker compose -f "$COMPOSE_FILE" up -d --build autofleet-desktop
+docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" up -d --build "$SIM_CONTAINER"
 
 echo "Starting the single-robot Gazebo world and ROS-Gazebo bridge..."
 AUTOFLEET_NAVIGATION_PACKAGE="$AUTOFLEET_PACKAGE" \

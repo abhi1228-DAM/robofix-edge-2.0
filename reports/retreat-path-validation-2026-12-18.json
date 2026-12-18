@@ -1,0 +1,148 @@
+{
+  "title": "RoboFix planner-only retreat path validation",
+  "performed_utc": "2026-12-18T08:27:51Z",
+  "branch": "judges-feedback/fixes",
+  "scope": {
+    "environment": "Gazebo/Nav2 simulation; no physical hardware",
+    "planning_action": "/compute_path_to_pose",
+    "navigation_action_used": false,
+    "cmd_vel_published_by_audit": false,
+    "robot_motion_observed": false,
+    "method": "Computed candidate paths only, then independently raster-checked the full configured asymmetric footprint against the current global and local costmaps. Unknown and cost>=90 cells were treated as blocked.",
+    "footprint_m": {
+      "x_min": -1.711,
+      "x_max": 0.3,
+      "half_width": 0.685
+    },
+    "strict_block_threshold": 90
+  },
+  "initial_state": {
+    "map_pose_xy_yaw": [
+      1.725,
+      0.085,
+      0.784
+    ],
+    "local_costmap_pose_xy_yaw": [
+      1.616,
+      0.485,
+      0.781
+    ],
+    "odometry_linear_mps": 0,
+    "odometry_angular_radps": 0,
+    "relay_footprint_gate": "BLOCKED",
+    "high_cost_cells_inside_footprint": 2,
+    "unknown_cells_inside_footprint": 0,
+    "lethal_cost_100_cells_inside_footprint": 0,
+    "nearest_cost_99_cell_outside_footprint_m": 0.02
+  },
+  "baseline_planner": {
+    "allow_reverse_expansion": false,
+    "candidate_paths_computed": 8,
+    "strict_clear_in_both_costmaps": 0,
+    "path_length_range_m": [
+      2.68,
+      3.28
+    ],
+    "observed_behavior": "Paths to nearby backward-offset goals generally began with in-place rotation and then looped forward; the first path samples intersected high-cost cells and the sampled paths encountered cost-100 cells.",
+    "interpretation": "The default lattice planner configuration did not produce a clean, short retreat path for these candidate goals."
+  },
+  "temporary_reverse_planner_test": {
+    "parameter_changed_at_runtime": "SmacLattice.allow_reverse_expansion",
+    "temporary_value": true,
+    "restored_value": false,
+    "controller_or_velocity_smoother_parameters_changed": false,
+    "candidate_paths_computed": 8,
+    "strict_clear_from_start_in_both_costmaps": 0,
+    "hard_lethal_cost_100_cells_along_computed_paths": 0,
+    "observed_path_lengths_m": [
+      {
+        "back_m": 0.35,
+        "left_m": 0,
+        "path_m": 0.35,
+        "poses": 5
+      },
+      {
+        "back_m": 0.35,
+        "left_m": 0.2,
+        "path_m": 0.68,
+        "poses": 10
+      },
+      {
+        "back_m": 0.55,
+        "left_m": 0,
+        "path_m": 0.57,
+        "poses": 9
+      },
+      {
+        "back_m": 0.55,
+        "left_m": 0.2,
+        "path_m": 0.61,
+        "poses": 9
+      },
+      {
+        "back_m": 0.8,
+        "left_m": 0,
+        "path_m": 0.82,
+        "poses": 18
+      },
+      {
+        "back_m": 0.8,
+        "left_m": 0.2,
+        "path_m": 0.81,
+        "poses": 12
+      },
+      {
+        "back_m": 1.05,
+        "left_m": 0,
+        "path_m": 1.06,
+        "poses": 15
+      },
+      {
+        "back_m": 1.05,
+        "left_m": 0.2,
+        "path_m": 1.08,
+        "poses": 16
+      }
+    ],
+    "clearance_summary": "The footprint begins in cost>=90 cells in every path. For the 0.35 m straight-back candidate, the global footprint first clears at path pose index 2 and local at index 1; later samples remain clear. None of the reverse-enabled candidate paths had a cost-100 footprint overlap in the sampled global or local costmaps.",
+    "best_geometric_candidate": {
+      "direction": "straight backward along current robot heading",
+      "distance_m": 0.35,
+      "computed_path_length_m": 0.35,
+      "poses": 5,
+      "hard_lethal_overlap": false,
+      "strict_start_gate": "BLOCKED"
+    }
+  },
+  "independent_straight_reverse_geometry": {
+    "distance_checked_m": 1.2,
+    "samples": 25,
+    "global_costmap_first_clear_distance_m": 0.15,
+    "local_costmap_first_clear_distance_m": 0.1,
+    "blocked_samples_after_first_clear": 0,
+    "interpretation": "The sampled straight-back corridor clears the current high-cost inflation region after about 0.10-0.15 m and has no further blocked samples along the tested 1.2 m segment. The initial footprint remains blocked, so this is geometric evidence only and not permission to execute."
+  },
+  "post_test_state": {
+    "preflight_exit_code": 2,
+    "preflight_result": "FAIL as intended; remain stopped",
+    "costmap_freshness_age_s": 0.517,
+    "odometry_freshness_age_s": 0.04,
+    "lidar_freshness_age_s": 0.09,
+    "odometry_linear_mps": 0,
+    "odometry_angular_radps": 0,
+    "high_cost_cells_inside_footprint": 2,
+    "unknown_cells_inside_footprint": 0,
+    "hard_lethal_cells_inside_footprint": 0,
+    "planner_reverse_expansion_restored": false,
+    "controller_min_vel_x_mps": -0.02,
+    "velocity_smoother_min_linear_x_mps": -0.02,
+    "robot_remained_stationary": true
+  },
+  "conclusion": "A short backward path is geometrically plausible if reverse expansion is enabled, but the current relay blocks at the starting pose. The current Nav2 controller and velocity smoother only allow -0.02 m/s reverse, and there is no evidence here that the full controller could execute the route robustly. Do not issue a navigation goal or velocity command until an explicitly validated, guarded recovery method and a passing preflight exist.",
+  "limitations": [
+    "Path checks use the current simulated global and local costmaps; they are not physical measurements.",
+    "The first portion of every reverse-enabled candidate remains blocked by the existing relay footprint gate.",
+    "No navigation goal, velocity command, robot reposition, obstacle-course run, recovery benchmark, or physical-hardware test was performed.",
+    "The runtime reverse-planner parameter was temporary and restored to its original false value; no Nav2 configuration file was changed."
+  ]
+}

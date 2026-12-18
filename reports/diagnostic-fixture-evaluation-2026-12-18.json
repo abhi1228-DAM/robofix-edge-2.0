@@ -1,0 +1,233 @@
+{
+  "evaluation_scope": "synthetic labelled fixtures for deterministic resource and telemetry rules only",
+  "not_evaluated": [
+    "Qwen natural-language explanation accuracy",
+    "real Gazebo fault-injection performance",
+    "physical robot performance or safety"
+  ],
+  "metrics": {
+    "case_count": 10,
+    "accuracy": 1.0,
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "macro_f1": 1.0,
+    "confusion_matrix": {
+      "NORMAL": {
+        "NORMAL": 2,
+        "FAULT": 0,
+        "INCONCLUSIVE": 0
+      },
+      "FAULT": {
+        "NORMAL": 0,
+        "FAULT": 4,
+        "INCONCLUSIVE": 0
+      },
+      "INCONCLUSIVE": {
+        "NORMAL": 0,
+        "FAULT": 0,
+        "INCONCLUSIVE": 4
+      }
+    },
+    "per_class": {
+      "NORMAL": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "FAULT": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 4
+      },
+      "INCONCLUSIVE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 4
+      }
+    }
+  },
+  "cases": [
+    {
+      "case_id": "R-01",
+      "domain": "resources",
+      "description": "All required ROS nodes and topics are present",
+      "expected": "NORMAL",
+      "predicted": "NORMAL",
+      "passed": true,
+      "details": {
+        "faults": []
+      }
+    },
+    {
+      "case_id": "R-02",
+      "domain": "resources",
+      "description": "The odometry TF broadcaster node is absent",
+      "expected": "FAULT",
+      "predicted": "FAULT",
+      "passed": true,
+      "details": {
+        "faults": [
+          {
+            "type": "Missing Node",
+            "name": "/autofleet_odom_tf_broadcaster",
+            "severity": "Warning",
+            "details": "Expected node /autofleet_odom_tf_broadcaster was not detected."
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "R-03",
+      "domain": "resources",
+      "description": "The simulated LiDAR topic is absent",
+      "expected": "FAULT",
+      "predicted": "FAULT",
+      "passed": true,
+      "details": {
+        "faults": [
+          {
+            "type": "Missing Topic",
+            "name": "/model/vehicle_blue/scan",
+            "severity": "Warning",
+            "details": "Expected topic /model/vehicle_blue/scan was not detected."
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "R-04",
+      "domain": "resources",
+      "description": "ROS node discovery timed out",
+      "expected": "INCONCLUSIVE",
+      "predicted": "INCONCLUSIVE",
+      "passed": true,
+      "details": {
+        "reason": "Resource collection is incomplete or failed."
+      }
+    },
+    {
+      "case_id": "R-05",
+      "domain": "resources",
+      "description": "ROS topic collection returned a command failure",
+      "expected": "INCONCLUSIVE",
+      "predicted": "INCONCLUSIVE",
+      "passed": true,
+      "details": {
+        "reason": "Resource collection is incomplete or failed."
+      }
+    },
+    {
+      "case_id": "T-01",
+      "domain": "telemetry",
+      "description": "Odometry frequency is within the RTF-adjusted tolerance",
+      "expected": "NORMAL",
+      "predicted": "NORMAL",
+      "passed": true,
+      "details": {
+        "assessment": {
+          "topic": "/model/vehicle_blue/odometry",
+          "status": "NORMAL",
+          "observed_rate_hz": 19.5,
+          "configured_rate_hz": 20.0,
+          "real_time_factor": 0.99,
+          "expected_rate_hz": 19.8,
+          "deviation_percent": -1.52,
+          "tolerance_percent": 20.0,
+          "within_tolerance": true,
+          "message": "Observed message frequency is within tolerance."
+        }
+      }
+    },
+    {
+      "case_id": "T-02",
+      "domain": "telemetry",
+      "description": "LiDAR frequency is below the RTF-adjusted tolerance",
+      "expected": "FAULT",
+      "predicted": "FAULT",
+      "passed": true,
+      "details": {
+        "assessment": {
+          "topic": "/model/vehicle_blue/scan",
+          "status": "LOW",
+          "observed_rate_hz": 5.0,
+          "configured_rate_hz": 10.0,
+          "real_time_factor": 1.0,
+          "expected_rate_hz": 10.0,
+          "deviation_percent": -50.0,
+          "tolerance_percent": 20.0,
+          "within_tolerance": false,
+          "message": "Observed message frequency is below expectation."
+        }
+      }
+    },
+    {
+      "case_id": "T-03",
+      "domain": "telemetry",
+      "description": "Odometry frequency is above the RTF-adjusted tolerance",
+      "expected": "FAULT",
+      "predicted": "FAULT",
+      "passed": true,
+      "details": {
+        "assessment": {
+          "topic": "/model/vehicle_blue/odometry",
+          "status": "HIGH",
+          "observed_rate_hz": 25.0,
+          "configured_rate_hz": 20.0,
+          "real_time_factor": 1.0,
+          "expected_rate_hz": 20.0,
+          "deviation_percent": 25.0,
+          "tolerance_percent": 20.0,
+          "within_tolerance": false,
+          "message": "Observed message frequency is above expectation."
+        }
+      }
+    },
+    {
+      "case_id": "T-04",
+      "domain": "telemetry",
+      "description": "No valid topic-frequency measurement was collected",
+      "expected": "INCONCLUSIVE",
+      "predicted": "INCONCLUSIVE",
+      "passed": true,
+      "details": {
+        "assessment": {
+          "topic": "/model/vehicle_blue/odometry",
+          "status": "INCONCLUSIVE",
+          "observed_rate_hz": null,
+          "configured_rate_hz": 20.0,
+          "real_time_factor": 1.0,
+          "expected_rate_hz": null,
+          "deviation_percent": null,
+          "tolerance_percent": 20.0,
+          "within_tolerance": null,
+          "message": "Observed message frequency is unavailable or invalid."
+        }
+      }
+    },
+    {
+      "case_id": "T-05",
+      "domain": "telemetry",
+      "description": "Gazebo real-time factor is unavailable",
+      "expected": "INCONCLUSIVE",
+      "predicted": "INCONCLUSIVE",
+      "passed": true,
+      "details": {
+        "assessment": {
+          "topic": "/model/vehicle_blue/scan",
+          "status": "INCONCLUSIVE",
+          "observed_rate_hz": 10.0,
+          "configured_rate_hz": 10.0,
+          "real_time_factor": null,
+          "expected_rate_hz": null,
+          "deviation_percent": null,
+          "tolerance_percent": 20.0,
+          "within_tolerance": null,
+          "message": "Valid simulation real-time-factor data is unavailable."
+        }
+      }
+    }
+  ]
+}

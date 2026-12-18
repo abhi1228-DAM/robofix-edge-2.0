@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONTAINER="autofleet-desktop"
 WORLD="${ROOT}/simulation/robofix_single_robot.sdf"
-AUTOFLEET_PACKAGE="${HOME}/autofleet-edge/ros2_ws/src/autofleet_navigation"
+AUTOFLEET_PACKAGE="${AUTOFLEET_NAVIGATION_PACKAGE:-${ROOT}/simulation/dependencies/autofleet_navigation}"
 RESTART=0
 if [[ "${1:-}" == "--restart" ]]; then
   RESTART=1
@@ -18,18 +18,22 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -qx true; then
+if ! docker inspect "$CONTAINER" >/dev/null 2>&1; then
+  echo "Creating '$CONTAINER' from the checked-in Compose definition..."
+  docker compose -f "$ROOT/compose.simulation.yaml" up -d --build autofleet-desktop
+elif [[ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)" != "true" ]]; then
   docker start "$CONTAINER" >/dev/null
 fi
 
 if [[ ! -d "$AUTOFLEET_PACKAGE" ]]; then
-  echo "Missing integrated AutoFleet navigation package: $AUTOFLEET_PACKAGE" >&2
-  echo "Keep the AutoFleet-Edge repository beside RoboFix Edge 2.0 and retry." >&2
+  echo "Missing pinned autofleet_navigation package: $AUTOFLEET_PACKAGE" >&2
+  echo "Run ./scripts/bootstrap_simulation.sh to prepare the pinned dependency." >&2
   exit 1
 fi
 
 docker exec --user ubuntu "$CONTAINER" mkdir -p /home/ubuntu/autofleet_ws/src
 docker cp "$AUTOFLEET_PACKAGE" "${CONTAINER}:/home/ubuntu/autofleet_ws/src/" >/dev/null
+docker exec --user root "$CONTAINER" chown -R ubuntu:ubuntu /home/ubuntu/autofleet_ws
 docker exec --user ubuntu "$CONTAINER" bash -lc '
   source /opt/ros/humble/setup.bash
   cd /home/ubuntu/autofleet_ws

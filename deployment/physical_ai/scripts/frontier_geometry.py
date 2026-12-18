@@ -459,6 +459,7 @@ def footprint_path_is_clear(
     *,
     lethal_threshold: int = 100,
     footprint: tuple[float, float, float] = (-1.711, 0.300, 0.685),
+    unknown_is_blocked: bool = False,
 ) -> tuple[bool, int]:
     """Check the physical asymmetric chassis footprint along a Nav2 path.
 
@@ -494,6 +495,8 @@ def footprint_path_is_clear(
                 if x_min <= rx <= x_max and abs(ry) <= half_width:
                     value = int(costmap_data[iy * width + ix])
                     max_seen = max(max_seen, value)
+                    if value < 0 and unknown_is_blocked:
+                        return False, value
                     if value >= lethal_threshold:
                         return False, max_seen
     return True, max_seen

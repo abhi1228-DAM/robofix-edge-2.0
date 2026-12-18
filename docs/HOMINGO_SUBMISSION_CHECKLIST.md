@@ -25,7 +25,7 @@
 - [ ] Confirm the participant dashboard shows the correct project, solo entry and Agents track.
 - [ ] Parent/legal guardian provides verifiable consent before participation/submission; do not mark this complete without confirmation.
 - [ ] Open the public repository in a logged-out browser and confirm that all submitted files are accessible.
-- [ ] Play the narrated MP4 from start to finish and check audio/video sync. It is an earlier 4 December capture; its spoken metrics (75.6%, four goals, 105 tests) are historical. The updated deck reports the later 55.5% estimate, two attempted goals, zero verified arrivals and 119 tracked tests.
+- [ ] Play the narrated MP4 from start to finish and check audio/video sync. It is an earlier 4 December capture; its spoken metrics (75.6%, four goals, 105 tests) are historical. The updated deck reports the later 55.5% estimate, two attempted goals, zero verified arrivals and 143 tracked tests on the judges-feedback branch.
 - [ ] Open the updated PPTX and check all slides, images, labels and source notes.
 - [ ] Upload/link the MP4 and PPTX using the exact submission fields specified by the organisers.
 - [ ] Test the uploaded video and presentation links from a logged-out browser.
@@ -43,7 +43,7 @@
 - Global and local costmap topics and navigation action servers available.
 - Guarded velocity relay and operator stop path.
 - Latest supervised frontier attempt: **55.5% estimated coverage; two goals attempted; zero verified arrivals; stopped on the footprint inflation-band check.** The earlier 75.6% estimate and four-goal attempt are historical and are labelled as such in the updated deck.
-- Latest automated regression suite: **119 passed, 0 failed**.
+- Latest judges-feedback branch regression suite: **143 passed, 0 failed** (Python-only; simulation runtime still requires a Docker/Gazebo run).
 - Final stopped footprint preflight: **2 cells at inflation cost 99; 0 hard-lethal cells at cost 100; 0.000 m/s**.
 - Local Ollama explanation, evidence-based Incident Center and human review.
 
@@ -67,3 +67,11 @@ The available Git history begins with the initial RoboFix diagnostic-interface c
 ## Final responsibility
 
 The repository contains the prepared submission assets, but the participant must still upload the files and complete the Homingo dashboard submission. Reopen the dashboard to verify that each upload/link was saved before the deadline.
+
+
+## Post-review AI output validation
+
+- Qwen 2.5 3B was evaluated on seven fixed synthetic explanation cases on 18 December 2026: **6/7 rubric checks passed (85.7%)**.
+- The remaining failure was a contradictory overall status (NORMAL) despite a per-topic HIGH odometry result. It is recorded in reports/qwen-explanation-evaluation-2026-12-18.json.
+- The application now applies deterministic guardrails before displaying resource, telemetry and log explanations. The model output remains advisory; deterministic findings are authoritative.
+- This small synthetic rubric result is not general diagnostic accuracy, unseen-fault performance or physical-robot validation.

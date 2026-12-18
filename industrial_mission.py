@@ -1,23 +1,13 @@
-"""Bounded industrial-style waypoint mission for the local RoboFix Gazebo demo.
+"""Legacy waypoint helpers and a fail-closed disabled direct-motion entry point.
 
-This is a clear-lane demonstration, not a production navigation stack. It uses
-only fixed topics in the autofleet-desktop simulation container and requires
-operator confirmation in the Streamlit UI before execution.
+All simulation movement uses the Nav2 action path and independent safety relay.
+This module contains no direct cmd_vel publisher.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from pathlib import Path
-import json
 import math
-import queue
-import re
-import subprocess
-import threading
-import time
 from typing import Callable
-
-from live_odometry import collect_live_odometry
 
 CONTAINER = "autofleet-desktop"
 VEHICLES = {
@@ -26,6 +16,8 @@ VEHICLES = {
         "odom_topic": "/model/vehicle_blue/odometry",
     },
 }
+
+# Retained as historical experiment metadata only; these are not active motion settings.
 MISSION_DISTANCE_M = 0.75
 MISSION_SPEED_MPS = 0.05
 MISSION_MAX_ANGULAR_RADPS = 0.12
@@ -38,8 +30,10 @@ def normalize_angle(angle: float) -> float:
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
-def target_from_pose(x: float, y: float, yaw: float, distance_m: float = MISSION_DISTANCE_M) -> dict:
-    """Return a forward waypoint relative to the robot's current local pose."""
+def target_from_pose(
+    x: float, y: float, yaw: float, distance_m: float = MISSION_DISTANCE_M
+) -> dict:
+    """Return a forward waypoint relative to a supplied pose; does not move a robot."""
     values = (x, y, yaw, distance_m)
     if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
         raise ValueError("Waypoint inputs must be finite numbers.")
@@ -51,23 +45,6 @@ def target_from_pose(x: float, y: float, yaw: float, distance_m: float = MISSION
     }
 
 
-def _docker_exec(script: str, timeout: float = 8.0) -> dict:
-    """Run a fixed internally constructed read-only preflight command."""
-    full = "source /opt/ros/humble/setup.bash && " + script
-    try:
-        result = subprocess.run(
-            ["docker", "exec", "--user", "ubuntu", CONTAINER, "bash", "-lc", full],
-            capture_output=True, text=True, timeout=timeout, check=False,
-        )
-        return {
-            "returncode": result.returncode,
-            "stdout": (result.stdout or "")[-4000:],
-            "stderr": (result.stderr or "")[-2000:],
-        }
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError) as exc:
-        return {"returncode": -1, "stdout": "", "stderr": f"{type(exc).__name__}: {exc}"}
-
-
 def _result(status: str, explanation: str, **details) -> dict:
     return {
         "status": status,
@@ -75,200 +52,31 @@ def _result(status: str, explanation: str, **details) -> dict:
         "simulation_container": CONTAINER,
         "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "safety_scope": (
-            "Fixed 0.05 m/s, 0.75 m maximum forward waypoint mission in the named "
-            "Gazebo simulation container only; no arbitrary user commands and no physical hardware."
+            "No direct motion command is available in this legacy waypoint module. "
+            "Simulation movement must use the Nav2 action path and independent fail-closed relay."
         ),
         **details,
     }
 
 
-def _send_stop(vehicle: str) -> dict:
-    """Best-effort host-side stop command to the fixed allow-listed topic."""
-    topic = VEHICLES[vehicle]["cmd_topic"]
-    return _docker_exec(
-        f'ros2 topic pub --once {topic} geometry_msgs/msg/Twist '
-        '"{linear: {x: 0.0, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}"',
-        timeout=6.0,
-    )
-
-
-def run_industrial_mission(vehicle: str, on_progress: Callable[[str], None] | None = None) -> dict:
-    """Run one operator-approved straight waypoint mission in the local Gazebo demo."""
-    def note(message: str) -> None:
-        if on_progress:
-            on_progress(message)
-
+def run_industrial_mission(
+    vehicle: str, on_progress: Callable[[str], None] | None = None
+) -> dict:
+    """Refuse the retired direct-cmd_vel waypoint mission without contacting Docker/ROS."""
     if vehicle not in VEHICLES:
-        return _result("REFUSED", "This RoboFix simulation is configured for one blue robot only.")
+        return _result(
+            "REFUSED",
+            "This RoboFix simulation is configured for one blue robot only.",
+            movement_command_sent=False,
+        )
 
-    config = VEHICLES[vehicle]
-    note("Preflight 1/5 — confirming the named simulation container is running.")
-    container = subprocess.run(
-        ["docker", "inspect", "-f", "{{.State.Running}}", CONTAINER],
-        capture_output=True, text=True, timeout=8, check=False,
+    if on_progress:
+        on_progress(
+            "Direct velocity waypoint missions are disabled. Use the Nav2 collision-checked simulation workflow."
+        )
+    return _result(
+        "REFUSED_SAFETY_INTERLOCK_REQUIRED",
+        "No movement command was sent. The legacy direct-cmd_vel mission has been removed. "
+        "Only the Nav2 simulation action path with fresh-sensor and full-footprint safety gates is available.",
+        movement_command_sent=False,
     )
-    if container.returncode != 0 or container.stdout.strip().lower() != "true":
-        return _result("REFUSED", "The autofleet-desktop simulation container is not confirmed running; no movement command was sent.", container_check=(container.stdout + container.stderr)[-1500:])
-
-    note("Preflight 2/5 — confirming the ROS 2 odometry publisher and Gazebo server.")
-    odom_info = _docker_exec(f"ros2 topic info -v {config['odom_topic']}")
-    publisher = re.search(r"Publisher count:\s*(\d+)", odom_info["stdout"] + odom_info["stderr"])
-    if odom_info["returncode"] != 0 or not publisher or int(publisher.group(1)) < 1:
-        return _result("REFUSED", "A live ROS 2 odometry publisher from the Gazebo bridge was not confirmed; no movement command was sent.", bridge_check=odom_info)
-    gazebo = _docker_exec("ps -ef | grep -E '[i]gn gazebo'")
-    if gazebo["returncode"] != 0 or "ign gazebo" not in gazebo["stdout"]:
-        return _result("REFUSED", "The Ignition Gazebo server was not confirmed; no movement command was sent.", gazebo_check=gazebo)
-
-    note("Preflight 3/5 — checking the selected Gazebo command subscriber.")
-    topic_info = _docker_exec(f"ros2 topic info -v {config['cmd_topic']}")
-    subscription = re.search(r"Subscription count:\s*(\d+)", topic_info["stdout"] + topic_info["stderr"])
-    if topic_info["returncode"] != 0 or not subscription or int(subscription.group(1)) < 1:
-        return _result("REFUSED", "No subscriber was confirmed on the selected Gazebo velocity topic; no movement command was sent.", topic_check=topic_info)
-
-    note("Preflight 4/5 — sampling the blue robot and confirming it is stationary.")
-    snapshot = collect_live_odometry()
-    selected = snapshot.get(vehicle, {})
-    if selected.get("status") != "LIVE":
-        return _result("REFUSED", "Fresh blue-robot odometry is required; no movement command was sent.", before_selected=selected)
-    if selected.get("motion_state") != "STATIONARY":
-        return _result("REFUSED", "The blue robot must be stationary before the clear-lane mission; no movement command was sent.", before_selected=selected)
-
-    note("Preflight 5/5 — starting the fixed waypoint controller (0.05 m/s, 0.75 m maximum).")
-    node_file = Path(__file__).with_name("robofix_mission_node.py")
-    if not node_file.is_file():
-        return _result("REFUSED", "The internal RoboFix ROS mission node file is missing; no movement command was sent.")
-    copy = subprocess.run(
-        ["docker", "cp", str(node_file), f"{CONTAINER}:/tmp/robofix_mission_node.py"],
-        capture_output=True, text=True, timeout=10, check=False,
-    )
-    if copy.returncode != 0:
-        return _result("REFUSED", "Could not stage the fixed internal mission node in the simulation container; no movement command was sent.", staging_error=(copy.stderr or copy.stdout)[-1500:])
-
-    command = [
-        "docker", "exec", "--user", "ubuntu", CONTAINER, "bash", "-lc",
-        "source /opt/ros/humble/setup.bash && python3 /tmp/robofix_mission_node.py " + vehicle,
-    ]
-    progress_queue: queue.Queue[str | None] = queue.Queue()
-    output_lines: list[str] = []
-    process = None
-    final_payload = None
-    timed_out = False
-    reader_thread = None
-    try:
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-        def read_output() -> None:
-            assert process is not None and process.stdout is not None
-            for output_line in process.stdout:
-                progress_queue.put(output_line.rstrip("\n"))
-            progress_queue.put(None)
-        reader_thread = threading.Thread(target=read_output, daemon=True)
-        reader_thread.start()
-        deadline = time.monotonic() + MISSION_MAX_DURATION_S + 18.0
-        stream_closed = False
-        while time.monotonic() < deadline:
-            try:
-                line = progress_queue.get(timeout=0.25)
-            except queue.Empty:
-                if process.poll() is not None and stream_closed:
-                    break
-                continue
-            if line is None:
-                stream_closed = True
-                if process.poll() is not None:
-                    break
-                continue
-            if line.startswith("ROBOFIX_PROGRESS:"):
-                try:
-                    progress = json.loads(line.split(":", 1)[1])
-                    note(
-                        f"{progress.get('phase', 'DRIVING')} — "
-                        f"position ({progress.get('x_m', 0):.2f}, {progress.get('y_m', 0):.2f}) m; "
-                        f"{progress.get('remaining_m', 0):.2f} m remaining."
-                    )
-                except (ValueError, TypeError, KeyError):
-                    output_lines.append(line[-1000:])
-            elif line.startswith("ROBOFIX_RESULT:"):
-                try:
-                    final_payload = json.loads(line.split(":", 1)[1])
-                except ValueError:
-                    output_lines.append(line[-2000:])
-            elif line.strip():
-                output_lines.append(line[-1000:])
-        else:
-            timed_out = True
-            process.kill()
-        if process is not None:
-            try:
-                process.wait(timeout=4)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=2)
-    except (OSError, subprocess.SubprocessError) as exc:
-        output_lines.append(f"{type(exc).__name__}: {exc}")
-    finally:
-        if process is not None and process.poll() is None:
-            process.kill()
-            try:
-                process.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                pass
-
-    note("Sending an independent zero-velocity stop command and collecting final odometry.")
-    stop_result = _send_stop(vehicle)
-    after_snapshot = collect_live_odometry()
-    after = after_snapshot.get(vehicle, {})
-
-    if timed_out:
-        return _result("MISSION_TIMEOUT", "The host-side mission timeout was reached. An independent zero-velocity command was attempted; inspect Gazebo before another mission.", before=selected, after=after, stop_command_returncode=stop_result["returncode"], controller_output=output_lines[-15:])
-    if not final_payload:
-        return _result("CONTROLLER_FAILED", "The ROS 2 mission controller did not return a structured result. An independent zero-velocity command was attempted.", before=selected, after=after, stop_command_returncode=stop_result["returncode"], controller_output=output_lines[-15:])
-
-    final_payload["before"] = final_payload.get("before") or selected
-    final_payload["after"] = after if after.get("status") == "LIVE" else final_payload.get("after", after)
-    final_payload["host_stop_command_returncode"] = stop_result["returncode"]
-    before_for_distance = final_payload.get("before") or {}
-    after_for_distance = final_payload.get("after") or {}
-    try:
-        final_payload["displacement_m"] = round(math.hypot(
-            float(after_for_distance["position_x_m"]) - float(before_for_distance["position_x_m"]),
-            float(after_for_distance["position_y_m"]) - float(before_for_distance["position_y_m"]),
-        ), 3)
-    except (KeyError, TypeError, ValueError):
-        final_payload["displacement_m"] = None
-    try:
-        target_for_error = final_payload.get("target") or {}
-        final_payload["final_goal_error_m"] = round(math.hypot(
-            float(target_for_error["x_m"]) - float(after_for_distance["position_x_m"]),
-            float(target_for_error["y_m"]) - float(after_for_distance["position_y_m"]),
-        ), 3)
-    except (KeyError, TypeError, ValueError):
-        final_payload["final_goal_error_m"] = None
-    final_payload["controller_output"] = output_lines[-12:]
-    if stop_result["returncode"] != 0:
-        final_payload["status"] = "STOP_NOT_CONFIRMED"
-        final_payload["explanation"] = "The mission ended, but the independent host-side zero-velocity command was not confirmed. Inspect the simulation before another mission."
-    elif after.get("status") != "LIVE":
-        final_payload["status"] = "STOP_OR_ARRIVAL_INCONCLUSIVE"
-        final_payload["explanation"] = "The mission controller finished and a stop command was accepted, but fresh final odometry was unavailable; arrival and stationary state remain unverified."
-    elif after.get("motion_state") != "STATIONARY":
-        final_payload["status"] = "STOP_NOT_VERIFIED"
-        final_payload["explanation"] = "A zero-velocity command was accepted, but the latest odometry does not yet classify the robot as stationary. Do not start another mission until the simulation is inspected."
-    elif final_payload.get("controller_status") == "ARRIVED":
-        target = final_payload.get("target") or {}
-        try:
-            final_error = math.hypot(float(target["x_m"]) - float(after["position_x_m"]), float(target["y_m"]) - float(after["position_y_m"]))
-        except (KeyError, TypeError, ValueError):
-            final_error = None
-        final_payload["final_goal_error_m"] = round(final_error, 3) if final_error is not None else None
-        if final_error is not None and final_error <= ARRIVAL_TOLERANCE_M:
-            final_payload["status"] = "MISSION_COMPLETE"
-            final_payload["explanation"] = f"The {vehicle} vehicle reached the forward waypoint within {ARRIVAL_TOLERANCE_M:.2f} m, a zero-velocity command was accepted, and fresh odometry confirms it is stationary."
-        else:
-            final_payload["status"] = "ARRIVAL_NOT_VERIFIED"
-            final_payload["explanation"] = "The controller reported waypoint arrival, but final odometry is outside the arrival tolerance. Mission completion is not confirmed."
-    else:
-        final_payload["status"] = final_payload.get("controller_status", "MISSION_INCOMPLETE")
-    final_payload["verified_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    final_payload["simulation_container"] = CONTAINER
-    final_payload["safety_scope"] = "Single vehicle, straight clear-lane waypoint, 0.75 m maximum, 0.05 m/s maximum, fixed ROS topics, local Gazebo container only. No obstacle avoidance, cargo handling or physical-hardware control."
-    return final_payload

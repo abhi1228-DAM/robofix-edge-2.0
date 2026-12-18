@@ -29,6 +29,14 @@ def start_obstacle_course() -> dict:
     if running.returncode == 0:
         return {"status": "ALREADY_RUNNING", "detail": "A frontier exploration process is already active."}
 
+    reset_stop = _run([
+        "docker", "exec", CONTAINER, "bash", "-lc",
+        "source /opt/ros/humble/setup.bash && ros2 topic pub --once /robofix/patrol/stop std_msgs/msg/Bool '{data: false}'",
+    ], timeout=8)
+    if reset_stop.returncode != 0:
+        detail = (reset_stop.stdout + "\n" + reset_stop.stderr).strip()
+        return {"status": "BLOCKED", "detail": "Could not clear the operator stop latch: " + detail[-1200:]}
+
     launch = _run([
         "docker", "exec", "-d", CONTAINER, "bash", "-lc",
         f"source /opt/ros/humble/setup.bash && nohup python3 /config/frontier_explorer.py >{LOG} 2>&1 </dev/null &",

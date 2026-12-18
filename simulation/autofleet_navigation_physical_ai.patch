@@ -1,0 +1,237 @@
+diff --git a/ros2_ws/src/autofleet_navigation/autofleet_navigation/odom_tf_broadcaster.py b/ros2_ws/src/autofleet_navigation/autofleet_navigation/odom_tf_broadcaster.py
+index 31ce15d..577199d 100644
+--- a/ros2_ws/src/autofleet_navigation/autofleet_navigation/odom_tf_broadcaster.py
++++ b/ros2_ws/src/autofleet_navigation/autofleet_navigation/odom_tf_broadcaster.py
+@@ -1,4 +1,4 @@
+-"""Publish the Gazebo odometry pose as the odom-to-base TF transform."""
++"""Publish the SDF-derived chassis and differential-drive axle TF frames."""
+ from __future__ import annotations
+ import rclpy
+ from rclpy.node import Node
+@@ -7,30 +7,44 @@ from geometry_msgs.msg import TransformStamped
+ from tf2_ros import TransformBroadcaster
+ from .tf_bridge_core import normalize_transform
+
+-
+ class OdomTransformBroadcaster(Node):
+     def __init__(self):
+         super().__init__("autofleet_odom_tf_broadcaster")
+         self.declare_parameter("odom_topic", "/model/vehicle_blue/odometry")
+-        topic = self.get_parameter("odom_topic").get_parameter_value().string_value
++        self.declare_parameter("chassis_frame", "vehicle_blue/chassis")
++        self.declare_parameter("drive_axle_frame", "vehicle_blue/drive_axle")
++        # SDF: chassis and differential-drive axle poses relative to model origin.
++        self.declare_parameter("chassis_offset_x", -0.151427)
++        self.declare_parameter("chassis_offset_y", 0.0)
++        self.declare_parameter("chassis_offset_z", 0.175)
++        self.declare_parameter("drive_axle_offset_x", 0.554283)
++        self.declare_parameter("drive_axle_offset_y", 0.0)
++        self.declare_parameter("drive_axle_offset_z", -0.025)
++        topic = self.get_parameter("odom_topic").value
++        self.chassis_frame = self.get_parameter("chassis_frame").value
++        self.drive_axle_frame = self.get_parameter("drive_axle_frame").value
++        self.chassis_offset = (
++            self.get_parameter("chassis_offset_x").value,
++            self.get_parameter("chassis_offset_y").value,
++            self.get_parameter("chassis_offset_z").value,
++        )
++        self.drive_axle_offset = (
++            self.get_parameter("drive_axle_offset_x").value,
++            self.get_parameter("drive_axle_offset_y").value,
++            self.get_parameter("drive_axle_offset_z").value,
++        )
+         self._broadcaster = TransformBroadcaster(self)
+         self._subscription = self.create_subscription(Odometry, topic, self._on_odometry, 20)
+-        self.get_logger().info(f"Publishing TF from validated odometry on {topic}")
++        self.get_logger().info(
++            f"Publishing SDF-derived TF frames from {topic}: "
++            f"chassis offset={self.chassis_offset}; "
++            f"drive axle frame={self.drive_axle_frame}, offset={self.drive_axle_offset}"
++        )
+
+-    def _on_odometry(self, message: Odometry):
+-        try:
+-            data = normalize_transform(
+-                message.header.frame_id,
+-                message.child_frame_id,
+-                {"x": message.pose.pose.position.x, "y": message.pose.pose.position.y, "z": message.pose.pose.position.z},
+-                {"x": message.pose.pose.orientation.x, "y": message.pose.pose.orientation.y,
+-                 "z": message.pose.pose.orientation.z, "w": message.pose.pose.orientation.w},
+-            )
+-        except ValueError as exc:
+-            self.get_logger().warning(f"Skipping invalid odometry TF sample: {exc}")
+-            return
++    @staticmethod
++    def _transform(stamp, data):
+         transform = TransformStamped()
+-        transform.header.stamp = message.header.stamp
++        transform.header.stamp = stamp
+         transform.header.frame_id = data["parent_frame"]
+         transform.child_frame_id = data["child_frame"]
+         transform.transform.translation.x = data["translation"]["x"]
+@@ -40,8 +54,44 @@ class OdomTransformBroadcaster(Node):
+         transform.transform.rotation.y = data["rotation"]["y"]
+         transform.transform.rotation.z = data["rotation"]["z"]
+         transform.transform.rotation.w = data["rotation"]["w"]
+-        self._broadcaster.sendTransform(transform)
++        return transform
+
++    def _on_odometry(self, message: Odometry):
++        position = {
++            "x": message.pose.pose.position.x,
++            "y": message.pose.pose.position.y,
++            "z": message.pose.pose.position.z,
++        }
++        orientation = {
++            "x": message.pose.pose.orientation.x,
++            "y": message.pose.pose.orientation.y,
++            "z": message.pose.pose.orientation.z,
++            "w": message.pose.pose.orientation.w,
++        }
++        try:
++            chassis_data = normalize_transform(
++                message.header.frame_id,
++                self.chassis_frame,
++                position,
++                orientation,
++                child_offset=self.chassis_offset,
++            )
++            drive_axle_data = normalize_transform(
++                message.header.frame_id,
++                self.drive_axle_frame,
++                position,
++                orientation,
++                child_offset=self.drive_axle_offset,
++            )
++        except ValueError as exc:
++            self.get_logger().warning(f"Skipping invalid odometry TF sample: {exc}")
++            return
++        # Both frames are direct children of odom: chassis for physical geometry,
++        # drive_axle for differential-drive kinematics and Nav2 control.
++        self._broadcaster.sendTransform([
++            self._transform(message.header.stamp, chassis_data),
++            self._transform(message.header.stamp, drive_axle_data),
++        ])
+
+ def main(args=None):
+     rclpy.init(args=args)
+@@ -55,6 +105,5 @@ def main(args=None):
+         if rclpy.ok():
+             rclpy.shutdown()
+
+-
+ if __name__ == "__main__":
+     main()
+diff --git a/ros2_ws/src/autofleet_navigation/autofleet_navigation/tf_bridge_core.py b/ros2_ws/src/autofleet_navigation/autofleet_navigation/tf_bridge_core.py
+index ef2873e..4169be5 100644
+--- a/ros2_ws/src/autofleet_navigation/autofleet_navigation/tf_bridge_core.py
++++ b/ros2_ws/src/autofleet_navigation/autofleet_navigation/tf_bridge_core.py
+@@ -1,10 +1,9 @@
+-"""Pure validation helpers for converting odometry into a TF transform."""
++"""Pure helpers for converting Gazebo model odometry into a child-link TF pose."""
+ from __future__ import annotations
+ import math
+
+-
+-def normalize_transform(frame_id, child_frame_id, position, orientation):
+-    """Validate frames and finite pose values; normalize quaternion components."""
++def normalize_transform(frame_id, child_frame_id, position, orientation, child_offset=(0.0, 0.0, 0.0)):
++    """Validate and normalize odometry, applying the fixed child-link translation."""
+     parent = str(frame_id or "").strip()
+     child = str(child_frame_id or "").strip()
+     if not parent or not child:
+@@ -14,17 +13,26 @@ def normalize_transform(frame_id, child_frame_id, position, orientation):
+     try:
+         px, py, pz = (float(position[k]) for k in ("x", "y", "z"))
+         qx, qy, qz, qw = (float(orientation[k]) for k in ("x", "y", "z", "w"))
++        ox, oy, oz = (float(v) for v in child_offset)
+     except (KeyError, TypeError, ValueError) as exc:
+-        raise ValueError("Odometry pose fields are incomplete or non-numeric.") from exc
+-    values = (px, py, pz, qx, qy, qz, qw)
++        raise ValueError("Odometry pose or child offset is incomplete or non-numeric.") from exc
++    values = (px, py, pz, qx, qy, qz, qw, ox, oy, oz)
+     if not all(math.isfinite(v) for v in values):
+-        raise ValueError("Odometry pose must contain only finite values.")
++        raise ValueError("Odometry pose and child offset must contain only finite values.")
+     norm = math.sqrt(qx*qx + qy*qy + qz*qz + qw*qw)
+     if norm <= 1e-12:
+         raise ValueError("Odometry orientation quaternion has zero magnitude.")
++    qx, qy, qz, qw = qx/norm, qy/norm, qz/norm, qw/norm
++    # Rotate the SDF model-relative child-link translation into the parent frame.
++    tx = 2.0 * (qy * oz - qz * oy)
++    ty = 2.0 * (qz * ox - qx * oz)
++    tz = 2.0 * (qx * oy - qy * ox)
++    rx = ox + qw * tx + (qy * tz - qz * ty)
++    ry = oy + qw * ty + (qz * tx - qx * tz)
++    rz = oz + qw * tz + (qx * ty - qy * tx)
+     return {
+         "parent_frame": parent,
+         "child_frame": child,
+-        "translation": {"x": px, "y": py, "z": pz},
+-        "rotation": {"x": qx/norm, "y": qy/norm, "z": qz/norm, "w": qw/norm},
++        "translation": {"x": px + rx, "y": py + ry, "z": pz + rz},
++        "rotation": {"x": qx, "y": qy, "z": qz, "w": qw},
+     }
+diff --git a/ros2_ws/src/autofleet_navigation/config/nav2_params.yaml b/ros2_ws/src/autofleet_navigation/config/nav2_params.yaml
+index 2c78cff..bafb4bc 100644
+--- a/ros2_ws/src/autofleet_navigation/config/nav2_params.yaml
++++ b/ros2_ws/src/autofleet_navigation/config/nav2_params.yaml
+@@ -6,7 +6,7 @@ bt_navigator:
+   ros__parameters:
+     use_sim_time: true
+     global_frame: map
+-    robot_base_frame: vehicle_blue/chassis
++    robot_base_frame: vehicle_blue/drive_axle
+     odom_topic: /model/vehicle_blue/odometry
+     bt_loop_duration: 10
+     default_server_timeout: 20
+@@ -90,7 +90,7 @@ behavior_server:
+     wait:
+       plugin: "nav2_behaviors/Wait"
+     global_frame: map
+-    robot_base_frame: vehicle_blue/chassis
++    robot_base_frame: vehicle_blue/drive_axle
+     transform_tolerance: 0.30
+     simulate_ahead_time: 1.0
+     max_rotational_vel: 0.25
+@@ -115,12 +115,12 @@ local_costmap:
+       update_frequency: 5.0
+       publish_frequency: 2.0
+       global_frame: vehicle_blue/odom
+-      robot_base_frame: vehicle_blue/chassis
++      robot_base_frame: vehicle_blue/drive_axle
+       rolling_window: true
+       width: 8
+       height: 8
+       resolution: 0.05
+-      footprint: "[[1.0, 0.5], [1.0, -0.5], [-1.0, -0.5], [-1.0, 0.5]]"
++      footprint: "[[0.300, 0.685], [0.300, -0.685], [-1.711, -0.685], [-1.711, 0.685]]"
+       footprint_padding: 0.03
+       plugins: ["obstacle_layer", "inflation_layer"]
+       obstacle_layer:
+@@ -152,10 +152,10 @@ global_costmap:
+       update_frequency: 2.0
+       publish_frequency: 1.0
+       global_frame: map
+-      robot_base_frame: vehicle_blue/chassis
++      robot_base_frame: vehicle_blue/drive_axle
+       resolution: 0.05
+       track_unknown_space: true
+-      footprint: "[[1.0, 0.5], [1.0, -0.5], [-1.0, -0.5], [-1.0, 0.5]]"
++      footprint: "[[0.300, 0.685], [0.300, -0.685], [-1.711, -0.685], [-1.711, 0.685]]"
+       footprint_padding: 0.03
+       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+       static_layer:
+diff --git a/ros2_ws/src/autofleet_navigation/config/slam_toolbox.yaml b/ros2_ws/src/autofleet_navigation/config/slam_toolbox.yaml
+index 38c6057..cbfded6 100644
+--- a/ros2_ws/src/autofleet_navigation/config/slam_toolbox.yaml
++++ b/ros2_ws/src/autofleet_navigation/config/slam_toolbox.yaml
+@@ -4,7 +4,7 @@ slam_toolbox:
+     mode: mapping
+     map_frame: map
+     odom_frame: vehicle_blue/odom
+-    base_frame: vehicle_blue/chassis
++    base_frame: vehicle_blue/drive_axle
+     scan_topic: /model/vehicle_blue/scan
+     resolution: 0.05
+     max_laser_range: 9.5

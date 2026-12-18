@@ -1,4 +1,6 @@
-from case_workflow import classify_case, displacement_m, explain_vehicle_state
+from case_workflow import (
+    classify_case, displacement_m, explain_vehicle_state, run_safe_motion_test,
+)
 
 
 def test_blue_no_motion_case():
@@ -50,3 +52,11 @@ def test_explanation_uses_measured_stationary_state():
     explanation = explain_vehicle_state(state)
     assert "odometry is live" in explanation
     assert "no movement is currently observed" in explanation
+
+
+
+def test_direct_raw_velocity_test_is_disabled():
+    result = run_safe_motion_test("blue")
+    assert result["status"] == "REFUSED_SAFETY_INTERLOCK_REQUIRED"
+    assert result["movement_command_sent"] is False
+    assert "retired direct cmd_vel test has been removed" in result["explanation"]

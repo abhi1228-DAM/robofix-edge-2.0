@@ -63,6 +63,7 @@ docker run -d \
   --volume "$SCRIPT_DIR/scan_self_filter.py:/config/scan_self_filter.py:ro" \
   --volume "$SCRIPT_DIR/scan_geometry.py:/config/scan_geometry.py:ro" \
   --volume "$SCRIPT_DIR/live_map_snapshot.py:/config/live_map_snapshot.py:ro" \
+  --volume "$SCRIPT_DIR/sensor_freshness.py:/config/sensor_freshness.py:ro" \
   --volume "$SCRIPT_DIR/live_map_monitor.py:/config/live_map_monitor.py:ro" \
   --volume "$SCRIPT_DIR/frontier_geometry.py:/config/frontier_geometry.py:ro" \
   --volume "$MAP_DIR:/maps" \
@@ -156,6 +157,7 @@ docker run -d \
   --volume "$SCRIPT_DIR/wait_nav2_active.py:/config/wait_nav2_active.py:ro" \
   --volume "$SCRIPT_DIR/cmd_vel_relay.py:/config/cmd_vel_relay.py:ro" \
   --volume "$SCRIPT_DIR/velocity_safety.py:/config/velocity_safety.py:ro" \
+  --volume "$SCRIPT_DIR/sensor_freshness.py:/config/sensor_freshness.py:ro" \
   --volume "$SCRIPT_DIR/benchmark_nav2_goal.py:/config/benchmark_nav2_goal.py:ro" \
   --volume "$SCRIPT_DIR/bringup_nav2.py:/config/bringup_nav2.py:ro" \
   --volume "$SCRIPT_DIR/nav2_healthcheck.py:/config/nav2_healthcheck.py:ro" \

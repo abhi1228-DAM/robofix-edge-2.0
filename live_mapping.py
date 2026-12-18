@@ -6,6 +6,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from deployment.physical_ai.scripts.sensor_freshness import validate_snapshot_freshness
+
 CONTAINER = "robofix-slam"
 SNAPSHOT_PATH = Path(__file__).resolve().parent / "data" / "maps" / ".robofix_live_snapshot.json"
 MAX_SNAPSHOT_AGE_SEC = 3.5
@@ -19,11 +21,12 @@ def _read_snapshot_file() -> dict | None:
         if not isinstance(data, dict):
             return None
         data["snapshot_age_sec"] = round(age, 3)
-        if age > MAX_SNAPSHOT_AGE_SEC:
-            data["status"] = "STALE"
-            data["error"] = (
-                f"Live ROS snapshot is {age:.1f}s old; the SLAM monitor may have stopped."
-            )
+        status, reason = validate_snapshot_freshness(
+            data.get("sensor_freshness"), age, MAX_SNAPSHOT_AGE_SEC
+        )
+        data["status"] = status
+        if reason:
+            data["error"] = reason
         elif data.get("map") is None:
             data["status"] = "WAITING_FOR_SLAM_MAP"
         return data
@@ -51,10 +54,15 @@ def _read_direct_snapshot() -> dict:
         if not lines:
             return {"status": "INVALID", "error": "The ROS snapshot process returned no JSON data."}
         data = json.loads(lines[-1])
-        if data.get("status") == "LIVE":
-            data["snapshot_age_sec"] = 0.0
-            if not data.get("map"):
-                data["status"] = "WAITING_FOR_SLAM_MAP"
+        status, reason = validate_snapshot_freshness(
+            data.get("sensor_freshness"), 0.0, MAX_SNAPSHOT_AGE_SEC
+        )
+        data["snapshot_age_sec"] = 0.0
+        data["status"] = status
+        if reason:
+            data["error"] = reason
+        elif not data.get("map"):
+            data["status"] = "WAITING_FOR_SLAM_MAP"
         return data
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
         return {"status": "UNAVAILABLE", "error": f"{type(exc).__name__}: {exc}"}

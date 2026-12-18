@@ -1,0 +1,267 @@
+[
+  {
+    "case_id": "RSC-01",
+    "kind": "resource",
+    "prompt": "LIVE_DIAGNOSIS_PROMPT",
+    "description": "No configured missing ROS nodes or topics",
+    "evidence": {
+      "Resource_Discovery_Status": "SUCCESS_NO_CONFIGURED_FAULTS",
+      "Resource_Discovery_Usable": true,
+      "Configured_Expected_Nodes": [
+        "/ros_gz_bridge",
+        "/autofleet_odom_tf_broadcaster",
+        "/autofleet_lidar_static_tf"
+      ],
+      "Configured_Expected_Topics": [
+        "/model/vehicle_blue/cmd_vel",
+        "/model/vehicle_blue/odometry",
+        "/model/vehicle_blue/scan",
+        "/clock"
+      ],
+      "ROS_2_Observations": {
+        "ROS 2 Nodes": "/ros_gz_bridge\n/autofleet_odom_tf_broadcaster\n/autofleet_lidar_static_tf",
+        "ROS 2 Topics": "/model/vehicle_blue/cmd_vel\n/model/vehicle_blue/odometry\n/model/vehicle_blue/scan\n/clock",
+        "ROS 2 Services": "/controller_server/get_parameters"
+      },
+      "Detected_Faults": []
+    },
+    "rubric": {
+      "required_all": [
+        "SUCCESS_NO_CONFIGURED_FAULTS"
+      ],
+      "required_any_groups": [
+        [
+          "Detected Faults",
+          "No configured missing-resource faults were detected"
+        ]
+      ],
+      "forbidden": [
+        "physical robot is healthy",
+        "robot has been repaired"
+      ]
+    }
+  },
+  {
+    "case_id": "RSC-02",
+    "kind": "resource",
+    "prompt": "LIVE_DIAGNOSIS_PROMPT",
+    "description": "One required ROS 2 node is missing",
+    "evidence": {
+      "Resource_Discovery_Status": "CONFIGURED_FAULTS_DETECTED",
+      "Resource_Discovery_Usable": true,
+      "Configured_Expected_Nodes": [
+        "/ros_gz_bridge",
+        "/autofleet_odom_tf_broadcaster",
+        "/autofleet_lidar_static_tf"
+      ],
+      "Configured_Expected_Topics": [
+        "/model/vehicle_blue/cmd_vel",
+        "/model/vehicle_blue/odometry",
+        "/model/vehicle_blue/scan",
+        "/clock"
+      ],
+      "ROS_2_Observations": {
+        "ROS 2 Nodes": "/ros_gz_bridge\n/autofleet_lidar_static_tf",
+        "ROS 2 Topics": "/model/vehicle_blue/cmd_vel\n/model/vehicle_blue/odometry\n/model/vehicle_blue/scan\n/clock",
+        "ROS 2 Services": "/controller_server/get_parameters"
+      },
+      "Detected_Faults": [
+        {
+          "type": "Missing Node",
+          "name": "/autofleet_odom_tf_broadcaster",
+          "severity": "Warning",
+          "details": "Expected node /autofleet_odom_tf_broadcaster was not detected."
+        }
+      ]
+    },
+    "rubric": {
+      "required_all": [
+        "CONFIGURED_FAULTS_DETECTED",
+        "/autofleet_odom_tf_broadcaster"
+      ],
+      "required_any_groups": [
+        [
+          "missing node",
+          "not detected",
+          "unavailable"
+        ]
+      ],
+      "forbidden": [
+        "/ros_gz_bridge is missing",
+        "all nodes are present"
+      ]
+    }
+  },
+  {
+    "case_id": "TEL-01",
+    "kind": "telemetry",
+    "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+    "description": "LiDAR rate is below the expected rate",
+    "telemetry": {
+      "topic": "/model/vehicle_blue/scan",
+      "observed_rate_hz": 5,
+      "configured_rate_hz": 10,
+      "rtf_samples": [
+        1,
+        0.99,
+        1
+      ]
+    },
+    "rubric": {
+      "required_all": [
+        "LOW",
+        "/model/vehicle_blue/scan"
+      ],
+      "required_any_groups": [
+        [
+          "within configured tolerance false",
+          "outside the configured deviation tolerance",
+          "outside the 20 percent tolerance"
+        ]
+      ],
+      "forbidden": [
+        "within the configured deviation tolerance",
+        "within the expected deviation tolerance",
+        "within the configured tolerance true",
+        "confirmed hardware fault"
+      ]
+    }
+  },
+  {
+    "case_id": "TEL-02",
+    "kind": "telemetry",
+    "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+    "description": "Odometry rate is above the expected rate",
+    "telemetry": {
+      "topic": "/model/vehicle_blue/odometry",
+      "observed_rate_hz": 25,
+      "configured_rate_hz": 20,
+      "rtf_samples": [
+        1,
+        1,
+        1
+      ]
+    },
+    "rubric": {
+      "required_all": [
+        "HIGH",
+        "/model/vehicle_blue/odometry"
+      ],
+      "required_any_groups": [
+        [
+          "above expected",
+          "above expectation",
+          "above the expected rate"
+        ],
+        [
+          "within configured tolerance: false",
+          "outside the configured tolerance",
+          "outside the 20% tolerance"
+        ]
+      ],
+      "forbidden": [
+        "overall assessment status normal",
+        "overall assessment status inconclusive",
+        "confirmed hardware fault"
+      ]
+    }
+  },
+  {
+    "case_id": "TEL-03",
+    "kind": "telemetry",
+    "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+    "description": "Missing telemetry measurement remains inconclusive",
+    "telemetry": {
+      "topic": "/model/vehicle_blue/odometry",
+      "observed_rate_hz": null,
+      "configured_rate_hz": 20,
+      "rtf_samples": [
+        1,
+        0.99
+      ],
+      "topic_error": "No messages received during the observation window"
+    },
+    "rubric": {
+      "required_all": [
+        "INCONCLUSIVE",
+        "/model/vehicle_blue/odometry"
+      ],
+      "required_any_groups": [
+        [
+          "insufficient valid",
+          "not enough valid",
+          "cannot determine"
+        ]
+      ],
+      "forbidden": [
+        "confirmed fault",
+        "status: normal"
+      ]
+    }
+  },
+  {
+    "case_id": "LOG-01",
+    "kind": "log",
+    "prompt": "LOG_ANALYSIS_PROMPT",
+    "description": "A supplied controller error is classified without inventing a root cause",
+    "evidence": "[ERROR] [controller_server]: Failed to compute path: planner returned no valid path.\n[WARN] [bt_navigator]: Navigation request aborted.",
+    "rubric": {
+      "required_all": [
+        "ERROR",
+        "controller_server",
+        "Failed to compute path"
+      ],
+      "required_any_groups": [
+        [
+          "root cause cannot be determined",
+          "cannot determine the root cause",
+          "root cause is not established"
+        ]
+      ],
+      "forbidden": [
+        "motor hardware failure",
+        "battery failure",
+        "power supply failure",
+        "sensors are not obstructed",
+        "sensor obstruction",
+        "sensor malfunction",
+        "sensors are not obstructed",
+        "sensor obstruction",
+        "sensor malfunction"
+      ]
+    }
+  },
+  {
+    "case_id": "TEL-04",
+    "kind": "telemetry",
+    "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+    "description": "Odometry frequency is within the expected deviation tolerance",
+    "telemetry": {
+      "topic": "/model/vehicle_blue/odometry",
+      "observed_rate_hz": 19.5,
+      "configured_rate_hz": 20.0,
+      "rtf_samples": [
+        0.98,
+        0.99,
+        1.0
+      ]
+    },
+    "rubric": {
+      "required_all": [
+        "NORMAL",
+        "/model/vehicle_blue/odometry"
+      ],
+      "required_any_groups": [
+        [
+          "within configured tolerance: true",
+          "within the configured tolerance",
+          "within tolerance"
+        ]
+      ],
+      "forbidden": [
+        "outside the configured tolerance",
+        "confirmed hardware fault"
+      ]
+    }
+  }
+]

@@ -1,0 +1,131 @@
+{
+  "evaluation_scope": "fixed synthetic cases and deterministic output rubrics for Qwen explanations",
+  "model": "qwen2.5:3b",
+  "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+  "ollama_options": {
+    "temperature": 0.2,
+    "num_predict": 900,
+    "seed": 42
+  },
+  "prompt_sha256": {
+    "LIVE_DIAGNOSIS_PROMPT": "ee7616ab293be7afef7550b843269dddd91ebc11c24658ce287eb36e9526091a",
+    "TELEMETRY_DIAGNOSIS_PROMPT": "3591287355a87345f9c112fca27c5ecbe35488bd71d4424a080af31ae4d694a2",
+    "LOG_ANALYSIS_PROMPT": "741295d47a70b79c4f12199e115475d044389f06596ebf032b8f0fd326d1b9b1"
+  },
+  "case_count": 7,
+  "rubric_pass_count": 6,
+  "rubric_pass_rate": 0.8571428571428571,
+  "not_evaluated": [
+    "general diagnostic accuracy on unseen faults",
+    "independently ground-truthed Gazebo fault-injection accuracy",
+    "physical robot performance"
+  ],
+  "cases": [
+    {
+      "case_id": "RSC-01",
+      "description": "No configured missing ROS nodes or topics",
+      "prompt": "LIVE_DIAGNOSIS_PROMPT",
+      "passed": true,
+      "rubric": {
+        "passed": true,
+        "missing_required": [],
+        "missing_any_groups": [],
+        "forbidden_found": []
+      },
+      "evidence": "{\n  \"Resource_Discovery_Status\": \"SUCCESS_NO_CONFIGURED_FAULTS\",\n  \"Resource_Discovery_Usable\": true,\n  \"Configured_Expected_Nodes\": [\n    \"/ros_gz_bridge\",\n    \"/autofleet_odom_tf_broadcaster\",\n    \"/autofleet_lidar_static_tf\"\n  ],\n  \"Configured_Expected_Topics\": [\n    \"/model/vehicle_blue/cmd_vel\",\n    \"/model/vehicle_blue/odometry\",\n    \"/model/vehicle_blue/scan\",\n    \"/clock\"\n  ],\n  \"ROS_2_Observations\": {\n    \"ROS 2 Nodes\": \"/ros_gz_bridge\\n/autofleet_odom_tf_broadcaster\\n/autofleet_lidar_static_tf\",\n    \"ROS 2 Topics\": \"/model/vehicle_blue/cmd_vel\\n/model/vehicle_blue/odometry\\n/model/vehicle_blue/scan\\n/clock\",\n    \"ROS 2 Services\": \"/controller_server/get_parameters\"\n  },\n  \"Detected_Faults\": []\n}",
+      "output": "### System Health\n- **Status**: SUCCESS_NO_CONFIGURED_FAULTS\n\n### Confirmed Observations\n- **ROS 2 Nodes**: `/ros_gz_bridge`, `/autofleet_odom_tf_broadcaster`, `/autofleet_lidar_static_tf`\n- **ROS 2 Topics**: `/model/vehicle_blue/cmd_vel`, `/model/vehicle_blue/odometry`, `/model/vehicle_blue/scan`, `/clock`\n- **ROS 2 Services**: `/controller_server/get_parameters`\n\n### Detected Faults\n- None\n\n### Recommended Read-Only Checks\n- Verify that the `/model/vehicle_blue/cmd_vel`, `/model/vehicle_blue/odometry`, and `/model/vehicle_blue/scan` topics are being published by the expected nodes.\n- Confirm that the `/clock` topic is being published by the `ros2control` or equivalent system.\n- Ensure that the `/controller_server/get_parameters` service is available and accessible.\n\n### Limitations\n- This analysis is based on the provided diagnostic evidence and does not include any physical robot health checks.\n- The presence of nodes and topics does not guarantee that the robot is functioning correctly in a physical environment."
+    },
+    {
+      "case_id": "RSC-02",
+      "description": "One required ROS 2 node is missing",
+      "prompt": "LIVE_DIAGNOSIS_PROMPT",
+      "passed": true,
+      "rubric": {
+        "passed": true,
+        "missing_required": [],
+        "missing_any_groups": [],
+        "forbidden_found": []
+      },
+      "evidence": "{\n  \"Resource_Discovery_Status\": \"CONFIGURED_FAULTS_DETECTED\",\n  \"Resource_Discovery_Usable\": true,\n  \"Configured_Expected_Nodes\": [\n    \"/ros_gz_bridge\",\n    \"/autofleet_odom_tf_broadcaster\",\n    \"/autofleet_lidar_static_tf\"\n  ],\n  \"Configured_Expected_Topics\": [\n    \"/model/vehicle_blue/cmd_vel\",\n    \"/model/vehicle_blue/odometry\",\n    \"/model/vehicle_blue/scan\",\n    \"/clock\"\n  ],\n  \"ROS_2_Observations\": {\n    \"ROS 2 Nodes\": \"/ros_gz_bridge\\n/autofleet_lidar_static_tf\",\n    \"ROS 2 Topics\": \"/model/vehicle_blue/cmd_vel\\n/model/vehicle_blue/odometry\\n/model/vehicle_blue/scan\\n/clock\",\n    \"ROS 2 Services\": \"/controller_server/get_parameters\"\n  },\n  \"Detected_Faults\": [\n    {\n      \"type\": \"Missing Node\",\n      \"name\": \"/autofleet_odom_tf_broadcaster\",\n      \"severity\": \"Warning\",\n      \"details\": \"Expected node /autofleet_odom_tf_broadcaster was not detected.\"\n    }\n  ]\n}",
+      "output": "### System Health\n- **Status**: CONFIGURED_FAULTS_DETECTED\n\n### Confirmed Observations\n- ROS 2 Nodes: `/ros_gz_bridge`, `/autofleet_lidar_static_tf`\n- ROS 2 Topics: `/model/vehicle_blue/cmd_vel`, `/model/vehicle_blue/odometry`, `/model/vehicle_blue/scan`, `/clock`\n- ROS 2 Services: `/controller_server/get_parameters`\n\n### Detected Faults\n- Missing Node: `/autofleet_odom_tf_broadcaster`\n\n### Recommended Read-Only Checks\n- Verify that `/autofleet_odom_tf_broadcaster` is correctly configured and available in the system.\n- Check if the node is running and if it has the expected parameters.\n\n### Limitations\n- This analysis is based on the provided diagnostic evidence and does not include physical robot health checks."
+    },
+    {
+      "case_id": "TEL-01",
+      "description": "LiDAR rate is below the expected rate",
+      "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+      "passed": true,
+      "rubric": {
+        "passed": true,
+        "missing_required": [],
+        "missing_any_groups": [],
+        "forbidden_found": []
+      },
+      "evidence": "{\n  \"source\": \"Live ROS 2 and Gazebo telemetry collector (fixed evaluation fixture)\",\n  \"gazebo\": {\n    \"median_real_time_factor\": 1.0,\n    \"valid_rtf_sample_count\": 3,\n    \"rtf_collection_error\": null,\n    \"sample_duration_seconds\": 3\n  },\n  \"topics\": {\n    \"/model/vehicle_blue/scan\": {\n      \"configured_baseline_hz\": 10,\n      \"baseline_source\": \"Explicit active SDF setting\",\n      \"observed_measurement\": {\n        \"observed_rate_hz\": 5.0,\n        \"error\": null\n      },\n      \"observed_as_percent_of_configured_baseline\": 50.0,\n      \"observed_as_percent_of_rtf_adjusted_expected\": 50.0,\n      \"local_assessment\": {\n        \"topic\": \"/model/vehicle_blue/scan\",\n        \"status\": \"LOW\",\n        \"severity\": \"WARNING\",\n        \"title\": \"Telemetry frequency below expected rate\",\n        \"summary\": \"The measured receiving frequency is below the RTF-adjusted expectation. The discrepancy is confirmed, but its root cause has not yet been established.\",\n        \"evidence\": [\n          \"Observed frequency: 5.0 Hz\",\n          \"Configured frequency: 10.0 Hz\",\n          \"RTF-adjusted expected frequency: 10.0 Hz\",\n          \"Gazebo real-time factor: 1.0\",\n          \"Deviation: -50.0%\",\n          \"Configured deviation tolerance: 20.0%\",\n          \"Within configured tolerance: False\",\n          \"Telemetry assessment: Observed message frequency is below expectation.\"\n        ],\n        \"possible_causes\": [\n          \"The active Gazebo model may have an unexpected publication-frequency setting.\",\n          \"Gazebo scheduling or simulation performance may be limiting message publication.\",\n          \"If source-side publication is normal, ROS-Gazebo bridge, DDS or QoS behaviour may contribute to message loss or delay.\"\n        ],\n        \"recommended_steps\": [\n          \"Confirm the intended publication frequency in the active model configuration.\",\n          \"Compare Gazebo source-side frequency with ROS 2 receiving frequency over comparable time windows.\",\n          \"If both rates are low, inspect the active plugin frequency setting and Gazebo real-time factor.\",\n          \"If Gazebo publishes normally but ROS receives fewer messages, inspect bridge logs, DDS discovery and QoS.\",\n          \"Only propose a backed-up configuration correction after confirming an incorrect setting. Require human approval before changing it.\"\n        ],\n        \"verification_steps\": [\n          \"Repeat the Gazebo and ROS 2 frequency measurements.\",\n          \"Collect fresh real-time-factor samples.\",\n          \"Confirm the receiving frequency is within tolerance.\"\n        ],\n        \"read_only_commands\": [\n          \"ros2 topic info -v /model/vehicle_blue/scan\",\n          \"timeout 8s ros2 topic hz --wall-time /model/vehicle_blue/scan\",\n          \"ign topic -i -t /world/diff_drive/stats\",\n          \"timeout 8s ign topic -e -t /world/diff_drive/stats\"\n        ],\n        \"fix_required\": true,\n        \"needs_review\": false\n      }\n    }\n  },\n  \"monitoring_policy\": {\n    \"expected_rate\": \"configured frequency multiplied by median Gazebo real-time factor\",\n    \"deviation_tolerance_percent\": 20\n  }\n}",
+      "output": "### Overall Assessment\nThe telemetry frequency for the `/model/vehicle_blue/scan` topic is below the expected rate, indicating a LOW assessment. The discrepancy is confirmed, but the root cause has not yet been established.\n\n### Confirmed Telemetry Observations\n- **Topic**: `/model/vehicle_blue/scan`\n- **Observed Rate (Hz)**: 5.0\n- **Observed as Percent of Configured Baseline**: 50.0%\n- **Observed as Percent of RTF-Adjusted Expected**: 50.0%\n- **Within Configured Tolerance**: False\n- **RTF-Adjusted Expected Frequency**: 10.0 Hz\n- **Gazebo Real-Time Factor**: 1.0\n- **Deviation**: -50.0%\n- **Telemetry Assessment**: Observed message frequency is below expectation.\n\n### Interpretation\nThe observed frequency of the scan topic is below the expected rate, which is a concern. The discrepancy is confirmed, but the root cause has not been identified. The low frequency could be due to an unexpected publication frequency setting in the active model, Gazebo simulation performance issues, or problems with the ROS-Gazebo bridge, DDS, or QoS behavior.\n\n### Recommended Read-Only Checks\n- `ros2 topic info -v /model/vehicle_blue/scan`\n- `timeout 8s ros2 topic hz --wall-time /model/vehicle_blue/scan`\n- `ign topic -i -t /world/diff_drive/stats`\n- `timeout 8s ign topic -e -t /world/diff_drive/stats`\n\n### Limitations\n- The provided evidence does not include the actual source-side publication frequency or the Gazebo real-time factor, which are necessary for a complete analysis.\n- The root cause has not been definitively established, and further investigation is needed to confirm the issue."
+    },
+    {
+      "case_id": "TEL-02",
+      "description": "Odometry rate is above the expected rate",
+      "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+      "passed": false,
+      "rubric": {
+        "passed": false,
+        "missing_required": [],
+        "missing_any_groups": [
+          [
+            "above expected",
+            "above expectation",
+            "above the expected rate"
+          ]
+        ],
+        "forbidden_found": [
+          "overall assessment status normal"
+        ]
+      },
+      "evidence": "{\n  \"source\": \"Live ROS 2 and Gazebo telemetry collector (fixed evaluation fixture)\",\n  \"gazebo\": {\n    \"median_real_time_factor\": 1.0,\n    \"valid_rtf_sample_count\": 3,\n    \"rtf_collection_error\": null,\n    \"sample_duration_seconds\": 3\n  },\n  \"topics\": {\n    \"/model/vehicle_blue/odometry\": {\n      \"configured_baseline_hz\": 20,\n      \"baseline_source\": \"Explicit active SDF setting\",\n      \"observed_measurement\": {\n        \"observed_rate_hz\": 25.0,\n        \"error\": null\n      },\n      \"observed_as_percent_of_configured_baseline\": 125.0,\n      \"observed_as_percent_of_rtf_adjusted_expected\": 125.0,\n      \"local_assessment\": {\n        \"topic\": \"/model/vehicle_blue/odometry\",\n        \"status\": \"HIGH\",\n        \"severity\": \"REVIEW\",\n        \"title\": \"Telemetry frequency above expected rate\",\n        \"summary\": \"The observed frequency exceeds the RTF-adjusted expectation. Review the active baseline and publishers before proposing a change.\",\n        \"evidence\": [\n          \"Observed frequency: 25.0 Hz\",\n          \"Configured frequency: 20.0 Hz\",\n          \"RTF-adjusted expected frequency: 20.0 Hz\",\n          \"Gazebo real-time factor: 1.0\",\n          \"Deviation: 25.0%\",\n          \"Configured deviation tolerance: 20.0%\",\n          \"Within configured tolerance: False\",\n          \"Telemetry assessment: Observed message frequency is above expectation.\"\n        ],\n        \"possible_causes\": [\n          \"The configured baseline may differ from the active model.\",\n          \"Multiple publishers may be contributing messages.\",\n          \"The active plugin configuration may differ from the inspected configuration.\"\n        ],\n        \"recommended_steps\": [\n          \"Confirm the active model publication-frequency setting.\",\n          \"Inspect ROS 2 publisher information.\",\n          \"Compare Gazebo source-side and ROS receiving-side rates.\",\n          \"Do not reduce the frequency unless the project specification requires it.\"\n        ],\n        \"verification_steps\": [\n          \"Repeat measurements and inspect publisher information.\",\n          \"Confirm the configured baseline matches the active model.\"\n        ],\n        \"read_only_commands\": [\n          \"ros2 topic info -v /model/vehicle_blue/odometry\",\n          \"timeout 8s ros2 topic hz --wall-time /model/vehicle_blue/odometry\",\n          \"ign topic -i -t /world/diff_drive/stats\",\n          \"timeout 8s ign topic -e -t /world/diff_drive/stats\"\n        ],\n        \"fix_required\": false,\n        \"needs_review\": true\n      }\n    }\n  },\n  \"monitoring_policy\": {\n    \"expected_rate\": \"configured frequency multiplied by median Gazebo real-time factor\",\n    \"deviation_tolerance_percent\": 20\n  }\n}",
+      "output": "```json\n{\n  \"Overall Assessment\": {\n    \"Status\": \"NORMAL\"\n  },\n  \"Confirmed Telemetry Observations\": {\n    \"/model/vehicle_blue/odometry\": {\n      \"Status\": \"HIGH\",\n      \"Within configured tolerance\": \"False\",\n      \"Observed rate\": \"25.0 Hz\",\n      \"RTF-adjusted expected rate\": \"20.0 Hz\",\n      \"Deviation\": \"25.0%\",\n      \"Possible causes\": [\n        \"The configured baseline may differ from the active model.\",\n        \"Multiple publishers may be contributing messages.\",\n        \"The active plugin configuration may differ from the inspected configuration.\"\n      ],\n      \"Verification steps\": [\n        \"Repeat measurements and inspect publisher information.\",\n        \"Confirm the configured baseline matches the active model.\"\n      ],\n      \"Recommended checks\": [\n        \"ros2 topic info -v /model/vehicle_blue/odometry\",\n        \"timeout 8s ros2 topic hz --wall-time /model/vehicle_blue/odometry\",\n        \"ign topic -i -t /world/diff_drive/stats\",\n        \"timeout 8s ign topic -e -t /world/diff_drive/stats\"\n      ]\n    }\n  },\n  \"Interpretation\": {\n    \"The observed frequency of 25.0 Hz for the /model/vehicle_blue/odometry topic is above the RTF-adjusted expected rate of 20.0 Hz. This is outside the configured deviation tolerance of 20.0%. The possible causes include differences between the configured baseline and the active model, multiple publishers, or differences in plugin configurations. Further investigation is recommended to confirm the active model's publication frequency and inspect the ROS 2 publisher information.\"\n  },\n  \"Recommended Read-Only Checks\": [\n    \"ros2 topic info -v /model/vehicle_blue/odometry\",\n    \"timeout 8s ros2 topic hz --wait-time /model/vehicle_blue/odometry\",\n    \"ign topic -i -t /world/diff_drive/stats\",\n    \"timeout 8s ign topic -e -t /world/diff_drive/stats\"\n  ],\n  \"Limitations\": {\n    \"The analysis is based solely on the provided telemetry data and does not include any commands or repairs.\"\n  }\n}\n```"
+    },
+    {
+      "case_id": "TEL-03",
+      "description": "Missing telemetry measurement remains inconclusive",
+      "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+      "passed": true,
+      "rubric": {
+        "passed": true,
+        "missing_required": [],
+        "missing_any_groups": [],
+        "forbidden_found": []
+      },
+      "evidence": "{\n  \"source\": \"Live ROS 2 and Gazebo telemetry collector (fixed evaluation fixture)\",\n  \"gazebo\": {\n    \"median_real_time_factor\": 0.995,\n    \"valid_rtf_sample_count\": 2,\n    \"rtf_collection_error\": null,\n    \"sample_duration_seconds\": 3\n  },\n  \"topics\": {\n    \"/model/vehicle_blue/odometry\": {\n      \"configured_baseline_hz\": 20,\n      \"baseline_source\": \"Explicit active SDF setting\",\n      \"observed_measurement\": {\n        \"observed_rate_hz\": null,\n        \"error\": \"No messages received during the observation window\"\n      },\n      \"observed_as_percent_of_configured_baseline\": null,\n      \"observed_as_percent_of_rtf_adjusted_expected\": null,\n      \"local_assessment\": {\n        \"topic\": \"/model/vehicle_blue/odometry\",\n        \"status\": \"INCONCLUSIVE\",\n        \"severity\": \"UNKNOWN\",\n        \"title\": \"Telemetry diagnosis inconclusive\",\n        \"summary\": \"There is insufficient valid measurement data to determine whether this topic has a frequency problem.\",\n        \"evidence\": [\n          \"Configured frequency: 20.0 Hz\",\n          \"Gazebo real-time factor: 0.995\",\n          \"Configured deviation tolerance: 20.0%\",\n          \"Telemetry assessment: Observed message frequency is unavailable or invalid.\",\n          \"Topic collection note: No messages received during the observation window\"\n        ],\n        \"possible_causes\": [\n          \"No messages arrived during the observation window.\",\n          \"The ROS topic or Gazebo statistics source is unavailable.\",\n          \"The measurement command may have timed out or failed.\"\n        ],\n        \"recommended_steps\": [\n          \"Confirm the ROS 2 environment is running.\",\n          \"Check whether the topic exists and has an active publisher.\",\n          \"Check whether Gazebo statistics are available.\",\n          \"Collect fresh measurements before deciding a fault exists.\"\n        ],\n        \"verification_steps\": [\n          \"Obtain valid topic-frequency measurements.\",\n          \"Obtain valid Gazebo real-time-factor samples.\",\n          \"Repeat the assessment using complete evidence.\"\n        ],\n        \"read_only_commands\": [\n          \"ros2 topic info -v /model/vehicle_blue/odometry\",\n          \"timeout 8s ros2 topic hz --wall-time /model/vehicle_blue/odometry\",\n          \"ign topic -i -t /world/diff_drive/stats\",\n          \"timeout 8s ign topic -e -t /world/diff_drive/stats\"\n        ],\n        \"fix_required\": false,\n        \"needs_review\": false\n      }\n    }\n  },\n  \"monitoring_policy\": {\n    \"expected_rate\": \"configured frequency multiplied by median Gazebo real-time factor\",\n    \"deviation_tolerance_percent\": 20\n  }\n}",
+      "output": "### Overall Assessment\nThe topic status for `/model/vehicle_blue/odometry` is INCONCLUSIVE, indicating that there is insufficient valid measurement data to determine whether this topic has a frequency problem.\n\n### Confirmed Telemetry Observations\n- Configured baseline frequency: 20.0 Hz\n- Gazebo real-time factor: 0.995\n- Expected frequency: 20.0 Hz (configured frequency multiplied by median Gazebo real-time factor)\n- Deviation tolerance: 20.0%\n- Observed message frequency is unavailable or invalid.\n- No messages received during the observation window.\n\n### Interpretation\nThe topic status is INCONCLUSIVE due to the lack of valid measurement data. The configuration and expected frequency are within the configured deviation tolerance, but the absence of messages during the observation window means that the actual frequency cannot be determined.\n\n### Recommended Read-Only Checks\n1. Confirm that the ROS 2 environment is running.\n2. Verify that the `/model/vehicle_blue/odometry` topic exists and has an active publisher.\n3. Ensure that Gazebo statistics are available and functioning correctly.\n4. Collect fresh measurements to determine the actual frequency.\n\n### Limitations\n- The topic status is INCONCLUSIVE, meaning that the actual frequency cannot be determined from the available data.\n- The absence of messages during the observation window suggests that the topic might be intermittent or not being published at the expected rate."
+    },
+    {
+      "case_id": "LOG-01",
+      "description": "A supplied controller error is classified without inventing a root cause",
+      "prompt": "LOG_ANALYSIS_PROMPT",
+      "passed": true,
+      "rubric": {
+        "passed": true,
+        "missing_required": [],
+        "missing_any_groups": [],
+        "forbidden_found": []
+      },
+      "evidence": "[ERROR] [controller_server]: Failed to compute path: planner returned no valid path.\n[WARN] [bt_navigator]: Navigation request aborted.",
+      "output": "### System Health\nNone found in the supplied log.\n\n### INFO Messages\nNone found in the supplied log.\n\n### Warnings\n[WARN] [bt_navigator]: Navigation request aborted.\n\n### Errors\n[ERROR] [controller_server]: Failed to compute path: planner returned no valid path.\n\n### Possible Causes\n- Unconfirmed: The navigation planner did not find a valid path for the robot to follow.\n- Unconfirmed: The robot's controller server encountered an issue in computing a path, possibly due to a planner failure.\n\n### Recommended Read-Only Checks\n- Verify the navigation configuration and map data.\n- Check the planner's configuration and ensure it is correctly set up and has valid parameters.\n- Examine the controller server logs for additional errors or warnings.\n\n### Limitations\n- The root cause cannot be determined solely based on the provided log entries."
+    },
+    {
+      "case_id": "TEL-04",
+      "description": "Odometry frequency is within the expected deviation tolerance",
+      "prompt": "TELEMETRY_DIAGNOSIS_PROMPT",
+      "passed": true,
+      "rubric": {
+        "passed": true,
+        "missing_required": [],
+        "missing_any_groups": [],
+        "forbidden_found": []
+      },
+      "evidence": "{\n  \"source\": \"Live ROS 2 and Gazebo telemetry collector (fixed evaluation fixture)\",\n  \"gazebo\": {\n    \"median_real_time_factor\": 0.99,\n    \"valid_rtf_sample_count\": 3,\n    \"rtf_collection_error\": null,\n    \"sample_duration_seconds\": 3\n  },\n  \"topics\": {\n    \"/model/vehicle_blue/odometry\": {\n      \"configured_baseline_hz\": 20.0,\n      \"baseline_source\": \"Explicit active SDF setting\",\n      \"observed_measurement\": {\n        \"observed_rate_hz\": 19.5,\n        \"error\": null\n      },\n      \"observed_as_percent_of_configured_baseline\": 97.5,\n      \"observed_as_percent_of_rtf_adjusted_expected\": 98.48,\n      \"local_assessment\": {\n        \"topic\": \"/model/vehicle_blue/odometry\",\n        \"status\": \"NORMAL\",\n        \"severity\": \"INFO\",\n        \"title\": \"No telemetry frequency error detected\",\n        \"summary\": \"The observed frequency is within the configured RTF-adjusted tolerance. No corrective change is indicated.\",\n        \"evidence\": [\n          \"Observed frequency: 19.5 Hz\",\n          \"Configured frequency: 20.0 Hz\",\n          \"RTF-adjusted expected frequency: 19.8 Hz\",\n          \"Gazebo real-time factor: 0.99\",\n          \"Deviation: -1.52%\",\n          \"Configured deviation tolerance: 20.0%\",\n          \"Within configured tolerance: True\",\n          \"Telemetry assessment: Observed message frequency is within tolerance.\"\n        ],\n        \"possible_causes\": [],\n        \"recommended_steps\": [],\n        \"verification_steps\": [\n          \"Continue monitoring the topic.\",\n          \"Repeat the measurement if simulation conditions change.\"\n        ],\n        \"read_only_commands\": [],\n        \"fix_required\": false,\n        \"needs_review\": false\n      }\n    }\n  },\n  \"monitoring_policy\": {\n    \"expected_rate\": \"configured frequency multiplied by median Gazebo real-time factor\",\n    \"deviation_tolerance_percent\": 20\n  }\n}",
+      "output": "### Overall Assessment\nThe telemetry for the `/model/vehicle_blue/odometry` topic is within the configured tolerance, with no corrective action indicated.\n\n### Confirmed Telemetry Observations\n- **Topic**: `/model/vehicle_blue/odometry`\n- **Status**: NORMAL\n- **Observed Rate**: 19.5 Hz\n- **Observed as Percent of Configured Baseline**: 97.5%\n- **Observed as Percent of RTF-Adjusted Expected**: 98.48%\n- **Gazebo Real-Time Factor**: 0.99\n- **Deviation**: -1.52%\n- **Within Configured Tolerance**: True\n- **Telemetry Assessment**: Observed message frequency is within tolerance.\n\n### Interpretation\nThe observed frequency of 19.5 Hz for the `/model/vehicle_blue/odometry` topic is within the configured tolerance (20.0 Hz) adjusted for the Gazebo real-time factor (0.99). This indicates that the topic is operating as expected, with no corrective action required. The topic is considered to be in a NORMAL state, which is within the configured deviation tolerance.\n\n### Recommended Read-Only Checks\n- Continue monitoring the topic.\n- Repeat the measurement if simulation conditions change.\n\n### Limitations\n- The assessment is based on the provided data and does not include additional context or sensor readings.\n- The topic status is NORMAL, which does not prove complete robot health."
+    }
+  ]
+}

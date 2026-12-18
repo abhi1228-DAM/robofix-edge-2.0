@@ -6,6 +6,7 @@ from industrial_mission import (
     MISSION_SPEED_MPS,
     normalize_angle,
     target_from_pose,
+    run_industrial_mission,
 )
 
 
@@ -52,3 +53,11 @@ def test_mission_limits_are_intentionally_bounded():
 def test_waypoint_arrival_tolerance_is_tightened():
     from industrial_mission import ARRIVAL_TOLERANCE_M
     assert ARRIVAL_TOLERANCE_M == 0.03
+
+
+
+def test_direct_velocity_waypoint_mission_is_removed_and_refused():
+    result = run_industrial_mission("blue")
+    assert result["status"] == "REFUSED_SAFETY_INTERLOCK_REQUIRED"
+    assert result["movement_command_sent"] is False
+    assert "legacy direct-cmd_vel mission has been removed" in result["explanation"]

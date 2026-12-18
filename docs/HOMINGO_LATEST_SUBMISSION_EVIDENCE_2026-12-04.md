@@ -46,3 +46,17 @@ The earlier dashboard screenshot used in the updated deck is labelled as a captu
 - Reliable long-route or multi-obstacle navigation.
 - Physical robot validation or hardware safety.
 - Autonomous repair or human-like learning.
+
+
+## Post-review test-count correction — 18 December 2026
+
+The 5 December local test command reported 119 passing tests because the local
+working copy also contained seven untracked Olostep research tests. Those seven
+tests were not part of the public repository branch. A clean public checkout
+therefore exposed 112 tracked tests, matching the judge's collection count.
+
+The separate judges-feedback/fixes branch adds tracked freshness, relay,
+diagnostic-fixture and navigation-evaluation tests. Its current Python-only
+suite contains **143 tracked tests**. These tests do not establish live Gazebo
+or physical-robot performance. The Docker/Gazebo runtime changes require a
+separate run with Docker Desktop available.

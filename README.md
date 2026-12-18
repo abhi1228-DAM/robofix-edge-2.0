@@ -14,7 +14,7 @@ Built for **Homingo Hack Days 2026 · Agents track**. The project is framed arou
 ![Gazebo](https://img.shields.io/badge/Simulation-Gazebo%20Fortress-4B6EAF)
 ![Dashboard](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B)
 ![Local AI](https://img.shields.io/badge/Local%20AI-Ollama%20%7C%20Qwen2.5%3A3B-444444)
-![Tests](https://img.shields.io/badge/Regression%20tests-119%20passed-success)
+![Tests](https://img.shields.io/badge/Regression%20tests-143%20passed-success)
 
 ## Project visuals
 
@@ -43,7 +43,22 @@ The screenshots below are stored in this repository under `docs/images/`.
 - **10-slide pitch deck:** [Open the public PowerPoint](presentations/RoboFix-Edge-2-Homing-Submission-Updated.pptx)
 - **Narrated demo MP4 in this repository:** [Watch / download the 4 December recording](media/robofix-edge-2-voiceover-demo-2026-12-04.mp4)
 
-**Demo context:** the 96-second narrated MP4 is a 4 December capture. Its spoken figures (75.6% earlier map estimate, four earlier goal attempts and 105 tests) are historical, not the latest result. The latest supervised exploration snapshot is 55.5% estimated coverage, two goals attempted and zero verified arrivals. The regression suite was rerun on 5 December with 119 passing tests. The updated pitch deck and the current evidence below take precedence over the older narration. The primary Google Drive screen recording is a separate, shorter dashboard capture.
+**Demo context:** the 96-second narrated MP4 is a 4 December capture. Its spoken figures (75.6% earlier map estimate, four earlier goal attempts and 105 tests) are historical, not the latest result. The latest supervised exploration snapshot is 55.5% estimated coverage, two goals attempted and zero verified arrivals. The original 5 December count of 119 included seven locally present but untracked Olostep research tests; the public clean checkout therefore contained 112. The current judges-feedback branch has 143 tracked tests. The updated pitch deck and the current evidence below take precedence over the older narration. The primary Google Drive screen recording is a separate, shorter dashboard capture.
+
+
+## Homingo judge-feedback improvements
+
+The judges-feedback/fixes branch addresses the review findings:
+
+- Each map, odometry and LiDAR stream now has an independent receive-age check. A fresh snapshot-file timestamp cannot make old sensor messages appear live.
+- The Nav2 velocity relay fails closed unless the local costmap, odometry and filtered LiDAR are fresh, the current full robot footprint is clear, and no operator stop is active. Unknown costmap cells under the footprint are treated as blocked.
+- The former direct cmd_vel diagnostic and waypoint paths are disabled. Simulation movement is routed through Nav2's action/controller path.
+- A safety-state topic (/robofix/safety/status) records when commands are allowed or blocked.
+- The AutoFleet navigation dependency is pinned to a specific commit and its RoboFix TF/footprint integration patch is checked in. The bootstrap script builds the named simulation container from the included Compose/Docker files.
+- A labelled synthetic diagnostic fixture suite and confusion-matrix report are provided. These measure deterministic rule behaviour on the included fixtures only, not Qwen or real-world diagnostic accuracy.
+- The Nav2 benchmark now counts a goal as verified only when the action succeeds, final pose error meets the live tolerance, sensors remain fresh, the footprint is clear, and odometry confirms a stop.
+
+**Runtime status:** Python tests, compilation and Compose configuration validation pass locally. Docker Desktop was unavailable during this update, so the new container build, live relay and Gazebo navigation trials have not yet been runtime-verified. Run the bootstrap and evaluation scripts on a machine with Docker running before claiming these runtime improvements as demonstrated.
 
 ## The problem
 
@@ -90,7 +105,7 @@ The workflow uses real local diagnostic tools, but it is **human-supervised**. T
 - Combines diagnostics, telemetry and bounded sensor summaries.
 - Uses local Qwen 2.5 3B inference to explain supplied evidence.
 - Separates observations, possible causes and recommended checks.
-- Keeps the operator responsible for decisions.
+- Applies deterministic output guardrails: conflicting telemetry status, omitted resource faults and unsupported log speculation are withheld or replaced by evidence-only findings.\n- Keeps the operator responsible for decisions.
 
 ### AutoFleet-Edge research bridge
 A read-only bridge imports and summarises AutoFleet navigation experiment CSV records. It does not publish ROS messages or modify AutoFleet records.
@@ -101,7 +116,7 @@ A read-only bridge imports and summarises AutoFleet navigation experiment CSV re
 
     PYTHONPATH=. .venv/bin/python -m pytest -q tests --import-mode=importlib
 
-    119 passed in 0.33s
+    143 passed in 0.28s
 
 **Latest supervised exploration snapshot: 4 December 2026**
 
@@ -118,6 +133,15 @@ A read-only bridge imports and summarises AutoFleet navigation experiment CSV re
 The run stopped when the footprint safety check detected two cost-99 inflation-band cells. The robot remained stationary. This demonstrates supervised monitoring and a safety stop; it does **not** demonstrate completed full-arena exploration or reliable autonomous navigation.
 
 Short bounded pose trials and additional runtime checks are recorded in the project evidence files. They are simulation results only.
+
+## Judge-feedback evaluation evidence
+
+- **Python regression suite:** 143 passed, 0 failed on the judges-feedback branch (the separate untracked Olostep research test is excluded).
+- **Deterministic diagnostic fixtures:** 10/10 labelled synthetic cases matched expected resource and telemetry outcomes. This is fixture consistency, not real-world diagnostic accuracy.
+- **Qwen explanation rubric:** 6/7 synthetic cases passed with qwen2.5:3b. One overall-status contradiction is retained in the report; the application guard replaces contradictory output with deterministic findings.
+- **Navigation evaluation:** a new bounded Nav2 benchmark records verified arrival only when the action result, live tolerance, fresh sensors, clear footprint and stationary odometry agree. It has not yet been run because Docker Desktop was unavailable during this update.
+
+Reports: [diagnostic fixture evaluation](reports/diagnostic-fixture-evaluation-2026-12-18.json) · [Qwen explanation evaluation](reports/qwen-explanation-evaluation-2026-12-18.json).
 
 ## Architecture
 
@@ -176,7 +200,7 @@ Open http://127.0.0.1:8765 on the same machine. This is a local dashboard, not a
 
     PYTHONPATH=. .venv/bin/python -m pytest -q tests --import-mode=importlib
 
-The 5 December 2026 run completed with **119 passed, 0 failed**. Regression tests validate selected software paths; they do not prove full autonomy or physical robot health.
+The original 5 December 2026 local run reported 119 tests, but that count included seven untracked Olostep research tests; the clean public checkout contained 112. The current judges-feedback branch contains **143 tracked tests, 0 failed**. Regression tests validate selected software paths; they do not prove full autonomy or physical robot health.
 
 ## Limitations and responsible use
 

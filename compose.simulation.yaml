@@ -1,0 +1,19 @@
+services:
+  autofleet-desktop:
+    build:
+      context: .
+      dockerfile: Dockerfile.simulation
+    image: robofix-edge-2.0-simulation:humble-fortress
+    container_name: autofleet-desktop
+    restart: unless-stopped
+    init: true
+    shm_size: "2gb"
+    ports:
+      - "6080:80"
+      - "5900:5900"
+    environment:
+      ROS_DOMAIN_ID: "0"
+      ROS_LOCALHOST_ONLY: "0"
+      RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+      DISPLAY: ":1"
+      LIBGL_ALWAYS_SOFTWARE: "1"

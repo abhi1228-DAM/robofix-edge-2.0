@@ -84,6 +84,8 @@ def analyze_topic_frequency(
             "real_time_factor": rtf,
             "expected_rate_hz": None,
             "deviation_percent": None,
+            "tolerance_percent": round(float(tolerance) * 100, 2),
+            "within_tolerance": None,
             "message": reason,
         }
 
@@ -108,6 +110,8 @@ def analyze_topic_frequency(
         "real_time_factor": round(rtf, 4),
         "expected_rate_hz": round(expected, 3),
         "deviation_percent": round(deviation, 2),
+        "tolerance_percent": round(float(tolerance) * 100, 2),
+        "within_tolerance": status == "NORMAL",
         "message": message,
     }
 

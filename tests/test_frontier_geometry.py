@@ -346,3 +346,19 @@ def test_edge_frontier_clearance_transform_propagates_to_grid_border():
     )
 
     assert candidates == []
+
+
+def test_safety_footprint_check_rejects_unknown_cells_when_fail_closed_enabled():
+    width = height = 60
+    resolution = 0.10
+    data = [0] * (width * height)
+    # One unknown cell is under the rear half of the asymmetric chassis.
+    ix, iy = int(1.2 / resolution), int(2.5 / resolution)
+    data[iy * width + ix] = -1
+
+    clear, _ = footprint_path_is_clear(
+        [(2.5, 2.5, 0.0)], width, height, resolution,
+        0.0, 0.0, data, lethal_threshold=90, unknown_is_blocked=True,
+    )
+
+    assert not clear

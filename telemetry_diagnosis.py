@@ -30,6 +30,8 @@ def diagnose_telemetry(assessment, topic_error=None, rtf_error=None):
         ("expected_rate_hz", "RTF-adjusted expected frequency", " Hz"),
         ("real_time_factor", "Gazebo real-time factor", ""),
         ("deviation_percent", "Deviation", "%"),
+        ("tolerance_percent", "Configured deviation tolerance", "%"),
+        ("within_tolerance", "Within configured tolerance", ""),
     ):
         value = assessment.get(key)
         if value is not None:

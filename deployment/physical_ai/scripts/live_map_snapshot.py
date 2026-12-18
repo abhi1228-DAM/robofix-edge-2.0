@@ -16,6 +16,7 @@ from tf2_msgs.msg import TFMessage
 from geometry_msgs.msg import PoseArray, PoseStamped
 from tf2_ros import Buffer, TransformListener
 from frontier_geometry import arena_coverage
+from sensor_freshness import evaluate_received_ages
 
 
 class Snapshot(Node):
@@ -25,8 +26,11 @@ class Snapshot(Node):
         self.map_msg = None
         self.odom_msg = None
         self.scan_msg = None
+        self.last_received = {"map": None, "odometry": None, "lidar": None}
+        self.last_message_stamp = {"map": None, "odometry": None, "lidar": None}
         self.goal_status = None
         self.patrol_state = None
+        self.safety_status = None
         self.lidar_tf_static_ok = False
         self.frontier_points = []
         self.active_frontier = None
@@ -42,6 +46,8 @@ class Snapshot(Node):
                                  self.on_goal, 10)
         self.create_subscription(String, "/robofix/patrol/state",
                                  lambda msg: setattr(self, "patrol_state", msg.data), 10)
+        self.create_subscription(String, "/robofix/safety/status",
+                                 lambda msg: setattr(self, "safety_status", msg.data), 10)
         self.create_subscription(PoseArray, "/robofix/exploration/frontiers",
                                  self.on_frontiers, 10)
         self.create_subscription(PoseStamped, "/robofix/exploration/active_frontier",
@@ -50,9 +56,33 @@ class Snapshot(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self, spin_thread=False)
 
-    def on_map(self, msg): self.map_msg = msg
-    def on_odom(self, msg): self.odom_msg = msg
-    def on_scan(self, msg): self.scan_msg = msg
+    @staticmethod
+    def _stamp_seconds(stamp):
+        return float(stamp.sec) + float(stamp.nanosec) / 1_000_000_000.0
+
+    def on_map(self, msg):
+        self.map_msg = msg
+        self.last_received["map"] = time.monotonic()
+        self.last_message_stamp["map"] = self._stamp_seconds(msg.header.stamp)
+
+    def on_odom(self, msg):
+        self.odom_msg = msg
+        self.last_received["odometry"] = time.monotonic()
+        self.last_message_stamp["odometry"] = self._stamp_seconds(msg.header.stamp)
+
+    def on_scan(self, msg):
+        self.scan_msg = msg
+        self.last_received["lidar"] = time.monotonic()
+        self.last_message_stamp["lidar"] = self._stamp_seconds(msg.header.stamp)
+
+    def message_stamp_ages(self):
+        now_ros = self.get_clock().now().nanoseconds / 1_000_000_000.0
+        if now_ros <= 0:
+            return {name: None for name in self.last_message_stamp}
+        return {
+            name: None if stamp is None else now_ros - stamp
+            for name, stamp in self.last_message_stamp.items()
+        }
     def on_goal(self, msg):
         if msg.status_list:
             self.goal_status = int(msg.status_list[-1].status)
@@ -74,9 +104,15 @@ class Snapshot(Node):
                 self.lidar_tf_static_ok = True
 
     def build(self):
-        result = {"status": "LIVE", "map": None, "robot": None, "scan": None,
+        freshness = evaluate_received_ages(
+            self.last_received, time.monotonic(),
+            stamp_ages_sec=self.message_stamp_ages(),
+        )
+        result = {"status": freshness["status"], "sensor_freshness": freshness,
+                  "captured_unix": time.time(), "map": None, "robot": None, "scan": None,
                   "frontiers": self.frontier_points, "active_frontier": self.active_frontier,
-                  "navigation": "IDLE", "tf": {"map_to_drive_axle": False,
+                  "navigation": "IDLE", "safety": self.safety_status or "WAITING_FOR_RELAY",
+                  "tf": {"map_to_drive_axle": False,
                   "chassis_to_lidar": False}}
         if self.map_msg:
             m = self.map_msg

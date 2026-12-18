@@ -462,10 +462,10 @@ class FrontierExplorer(Node):
             [(point.x, point.y, yaw)],
             grid.info.width, grid.info.height, grid.info.resolution,
             grid.info.origin.position.x, grid.info.origin.position.y, grid.data,
-            # Treat the high-inflation / inscribed band as a no-go zone for
-            # the full chassis. This prevents DWB from receiving goals when
-            # the current footprint is already too close to an obstacle.
+            # Treat the high-inflation / inscribed band and unknown cells as
+            # no-go for the current full chassis footprint.
             lethal_threshold=90,
+            unknown_is_blocked=True,
         )
         if not clear:
             return False, f"actual footprint intersects inflated safety band (cost >= 90; max {max_cost})"

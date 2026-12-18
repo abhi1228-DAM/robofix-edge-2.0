@@ -1,0 +1,171 @@
+[
+  {
+    "case_id": "R-01",
+    "domain": "resources",
+    "description": "All required ROS nodes and topics are present",
+    "expected": "NORMAL",
+    "evidence": {
+      "nodes": "/ros_gz_bridge\n/autofleet_odom_tf_broadcaster\n/autofleet_lidar_static_tf",
+      "topics": "/clock\n/model/vehicle_blue/odometry\n/model/vehicle_blue/scan",
+      "expected_nodes": [
+        "/ros_gz_bridge",
+        "/autofleet_odom_tf_broadcaster",
+        "/autofleet_lidar_static_tf"
+      ],
+      "expected_topics": [
+        "/clock",
+        "/model/vehicle_blue/odometry",
+        "/model/vehicle_blue/scan"
+      ]
+    }
+  },
+  {
+    "case_id": "R-02",
+    "domain": "resources",
+    "description": "The odometry TF broadcaster node is absent",
+    "expected": "FAULT",
+    "evidence": {
+      "nodes": "/ros_gz_bridge\n/autofleet_lidar_static_tf",
+      "topics": "/clock\n/model/vehicle_blue/odometry\n/model/vehicle_blue/scan",
+      "expected_nodes": [
+        "/ros_gz_bridge",
+        "/autofleet_odom_tf_broadcaster",
+        "/autofleet_lidar_static_tf"
+      ],
+      "expected_topics": [
+        "/clock",
+        "/model/vehicle_blue/odometry",
+        "/model/vehicle_blue/scan"
+      ]
+    }
+  },
+  {
+    "case_id": "R-03",
+    "domain": "resources",
+    "description": "The simulated LiDAR topic is absent",
+    "expected": "FAULT",
+    "evidence": {
+      "nodes": "/ros_gz_bridge\n/autofleet_odom_tf_broadcaster\n/autofleet_lidar_static_tf",
+      "topics": "/clock\n/model/vehicle_blue/odometry",
+      "expected_nodes": [
+        "/ros_gz_bridge",
+        "/autofleet_odom_tf_broadcaster",
+        "/autofleet_lidar_static_tf"
+      ],
+      "expected_topics": [
+        "/clock",
+        "/model/vehicle_blue/odometry",
+        "/model/vehicle_blue/scan"
+      ]
+    }
+  },
+  {
+    "case_id": "R-04",
+    "domain": "resources",
+    "description": "ROS node discovery timed out",
+    "expected": "INCONCLUSIVE",
+    "evidence": {
+      "nodes": "Node discovery inconclusive: timed out",
+      "topics": "/clock\n/model/vehicle_blue/odometry\n/model/vehicle_blue/scan",
+      "expected_nodes": [
+        "/ros_gz_bridge"
+      ],
+      "expected_topics": [
+        "/clock",
+        "/model/vehicle_blue/odometry",
+        "/model/vehicle_blue/scan"
+      ]
+    }
+  },
+  {
+    "case_id": "R-05",
+    "domain": "resources",
+    "description": "ROS topic collection returned a command failure",
+    "expected": "INCONCLUSIVE",
+    "evidence": {
+      "nodes": "/ros_gz_bridge",
+      "topics": "Command failed with exit code 127",
+      "expected_nodes": [
+        "/ros_gz_bridge"
+      ],
+      "expected_topics": [
+        "/clock"
+      ]
+    }
+  },
+  {
+    "case_id": "T-01",
+    "domain": "telemetry",
+    "description": "Odometry frequency is within the RTF-adjusted tolerance",
+    "expected": "NORMAL",
+    "evidence": {
+      "topic": "/model/vehicle_blue/odometry",
+      "observed_rate_hz": 19.5,
+      "configured_rate_hz": 20,
+      "rtf_samples": [
+        0.98,
+        1,
+        0.99
+      ]
+    }
+  },
+  {
+    "case_id": "T-02",
+    "domain": "telemetry",
+    "description": "LiDAR frequency is below the RTF-adjusted tolerance",
+    "expected": "FAULT",
+    "evidence": {
+      "topic": "/model/vehicle_blue/scan",
+      "observed_rate_hz": 5,
+      "configured_rate_hz": 10,
+      "rtf_samples": [
+        1,
+        0.99,
+        1
+      ]
+    }
+  },
+  {
+    "case_id": "T-03",
+    "domain": "telemetry",
+    "description": "Odometry frequency is above the RTF-adjusted tolerance",
+    "expected": "FAULT",
+    "evidence": {
+      "topic": "/model/vehicle_blue/odometry",
+      "observed_rate_hz": 25,
+      "configured_rate_hz": 20,
+      "rtf_samples": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "case_id": "T-04",
+    "domain": "telemetry",
+    "description": "No valid topic-frequency measurement was collected",
+    "expected": "INCONCLUSIVE",
+    "evidence": {
+      "topic": "/model/vehicle_blue/odometry",
+      "observed_rate_hz": null,
+      "configured_rate_hz": 20,
+      "rtf_samples": [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "case_id": "T-05",
+    "domain": "telemetry",
+    "description": "Gazebo real-time factor is unavailable",
+    "expected": "INCONCLUSIVE",
+    "evidence": {
+      "topic": "/model/vehicle_blue/scan",
+      "observed_rate_hz": 10,
+      "configured_rate_hz": 10,
+      "rtf_samples": []
+    }
+  }
+]

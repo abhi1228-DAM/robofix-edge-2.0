@@ -163,6 +163,7 @@ docker run -d \
   --volume "$SCRIPT_DIR/nav2_healthcheck.py:/config/nav2_healthcheck.py:ro" \
   --volume "$SCRIPT_DIR/verify_tf_chain.py:/config/verify_tf_chain.py:ro" \
   --volume "$SCRIPT_DIR/nav2_obstacle_course.py:/config/nav2_obstacle_course.py:ro" \
+  --volume "$SCRIPT_DIR/route_frames.py:/config/route_frames.py:ro" \
   --volume "$SCRIPT_DIR/frontier_explorer.py:/config/frontier_explorer.py:ro" \
   --volume "$SCRIPT_DIR/frontier_geometry.py:/config/frontier_geometry.py:ro" \
   --volume "$SCRIPT_DIR/tf_edge_snapshot.py:/config/tf_edge_snapshot.py:ro" \

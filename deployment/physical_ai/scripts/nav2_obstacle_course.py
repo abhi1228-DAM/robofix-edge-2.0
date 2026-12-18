@@ -14,6 +14,8 @@ from std_msgs.msg import Bool, String
 from action_msgs.msg import GoalStatus
 from tf2_ros import Buffer, TransformListener
 
+from route_frames import transform_is_fresh, transform_planar_point
+
 # Wide arena survey in the robot's spawn odometry frame. The route covers
 # multiple metres and crosses distinct parts of the obstacle field. Nav2's
 # live global/local costmaps and collision-aware controller choose the path.
@@ -62,16 +64,26 @@ class ObstacleCourse(Node):
             if self.active_goal is not None:
                 self.active_goal.cancel_goal_async()
 
-    def map_to_odom(self):
+    def map_to_odom(self, max_age_seconds=1.0):
+        """Fetch a fresh SLAM map->odom transform for this waypoint only."""
         deadline = time.monotonic() + 8.0
+        last_reason = "transform unavailable"
         while time.monotonic() < deadline and rclpy.ok():
             try:
-                return self.buffer.lookup_transform(
+                transform = self.buffer.lookup_transform(
                     "map", "vehicle_blue/odom", rclpy.time.Time()
                 )
-            except Exception:
-                rclpy.spin_once(self, timeout_sec=0.1)
-        raise RuntimeError("Live map -> vehicle_blue/odom transform is unavailable.")
+                stamp = transform.header.stamp
+                stamp_seconds = float(stamp.sec) + float(stamp.nanosec) / 1e9
+                now_seconds = self.get_clock().now().nanoseconds / 1e9
+                age_seconds = now_seconds - stamp_seconds
+                if transform_is_fresh(age_seconds, max_age_seconds=max_age_seconds):
+                    return transform, age_seconds
+                last_reason = f"map->odom transform is stale or future-dated (age={age_seconds:.3f}s)"
+            except Exception as exc:
+                last_reason = f"map->odom transform unavailable ({type(exc).__name__})"
+            rclpy.spin_once(self, timeout_sec=0.05)
+        raise RuntimeError(f"Fresh map -> vehicle_blue/odom transform unavailable: {last_reason}")
 
     @staticmethod
     def transform_xy(transform, x, y):
@@ -79,13 +91,10 @@ class ObstacleCourse(Node):
         q = transform.transform.rotation
         yaw = math.atan2(2*(q.w*q.z + q.x*q.y),
                          1 - 2*(q.y*q.y + q.z*q.z))
-        return (
-            t.x + math.cos(yaw)*x - math.sin(yaw)*y,
-            t.y + math.sin(yaw)*x + math.cos(yaw)*y,
-            yaw,
-        )
+        x_map, y_map = transform_planar_point(x, y, t.x, t.y, yaw)
+        return x_map, y_map, yaw
 
-    def send_waypoint(self, index, x_odom, y_odom, transform):
+    def send_waypoint(self, index, x_odom, y_odom, transform, transform_age_seconds):
         x_map, y_map, yaw_map = self.transform_xy(transform, x_odom, y_odom)
         goal = NavigateToPose.Goal()
         goal.pose = PoseStamped()
@@ -96,9 +105,12 @@ class ObstacleCourse(Node):
         goal.pose.pose.orientation.z = math.sin(yaw_map / 2.0)
         goal.pose.pose.orientation.w = math.cos(yaw_map / 2.0)
 
+        tf_translation = transform.transform.translation
         self.publish_state(
             f"RUNNING waypoint {index}/{len(ODOM_WAYPOINTS)} "
-            f"odom=({x_odom:.2f},{y_odom:.2f}) map=({x_map:.2f},{y_map:.2f})"
+            f"odom=({x_odom:.2f},{y_odom:.2f}) map=({x_map:.2f},{y_map:.2f}) "
+            f"map_to_odom_age={transform_age_seconds:.3f}s "
+            f"map_to_odom_xy=({tf_translation.x:.2f},{tf_translation.y:.2f})"
         )
         future = self.client.send_goal_async(goal)
         deadline = time.monotonic() + 12.0
@@ -162,12 +174,18 @@ class ObstacleCourse(Node):
             f"START pose=({start_x:.2f},{start_y:.2f},{start_yaw:.2f}) "
             "route=SPAWN_VALIDATED"
         )
-        transform = self.map_to_odom()
         for index, (x, y) in enumerate(ODOM_WAYPOINTS, start=1):
             if self.stop_requested:
                 self.publish_state("CANCELED")
                 return 1
-            outcome = self.send_waypoint(index, x, y, transform)
+            try:
+                # SLAM may adjust map->odom after scan matching. Refresh it
+                # before each waypoint instead of reusing the first transform.
+                transform, transform_age_seconds = self.map_to_odom()
+            except RuntimeError as exc:
+                self.publish_state(f"STOPPED: waypoint {index} TF freshness gate: {exc}")
+                return 1
+            outcome = self.send_waypoint(index, x, y, transform, transform_age_seconds)
             if outcome != "SUCCEEDED":
                 self.publish_state(f"STOPPED: waypoint {index} {outcome}")
                 return 1

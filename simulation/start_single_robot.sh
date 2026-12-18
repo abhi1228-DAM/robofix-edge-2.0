@@ -42,7 +42,11 @@ docker exec --user ubuntu "$CONTAINER" bash -lc '
 
 if [[ "$RESTART" == "1" ]]; then
   echo "Restarting only the named RoboFix Gazebo server and its ROS-Gazebo bridge..."
-  docker exec --user ubuntu "$CONTAINER" bash -lc '
+  # Use root for cleanup so a legacy root-owned simulator/bridge from an
+  # earlier manual launch cannot survive a restart and publish a second clock.
+  # The patterns are intentionally restricted to this deployment's named
+  # Gazebo world and its dedicated ROS bridge / TF launch processes.
+  docker exec --user root "$CONTAINER" bash -lc '
     pkill -f "[i]gn gazebo -s -r /tmp/robofix_single_robot.sdf" 2>/dev/null || true
     pkill -f "[/]opt/ros/humble/bin/ros2 run ros_gz_bridge parameter_bridge" 2>/dev/null || true
     pkill -f "[/]opt/ros/humble/lib/ros_gz_bridge/parameter_bridge" 2>/dev/null || true

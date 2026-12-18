@@ -1,0 +1,191 @@
+{
+  "title": "RoboFix Gazebo clock, SLAM transform and route-frame correction",
+  "performed_utc": "2026-12-18T09:17:17Z",
+  "branch": "judges-feedback/fixes",
+  "environment": {
+    "simulator": "Gazebo Fortress",
+    "ros": "ROS 2 Humble",
+    "autonomy": [
+      "SLAM Toolbox",
+      "Nav2"
+    ],
+    "docker_containers": [
+      "autofleet-desktop",
+      "robofix-slam",
+      "robofix-nav2"
+    ],
+    "hardware_scope": "Simulation only; no physical robot"
+  },
+  "root_cause": {
+    "duplicate_simulators": [
+      {
+        "process": "ign gazebo -s -r /tmp/robofix_single_robot.sdf",
+        "original_owner": "root",
+        "role": "Intended RoboFix single-robot world"
+      },
+      {
+        "process": "ign gazebo -s -r /tmp/robofix_warehouse_v2.sdf",
+        "original_owner": "root",
+        "role": "Unintended second world publishing overlapping Gazebo topics"
+      }
+    ],
+    "restart_failure": "The restart branch of simulation/start_single_robot.sh attempted to stop the named simulator and bridge as ubuntu. A legacy root-owned Gazebo server survived the cleanup, so the script detected an existing process and did not launch a fresh SDF clock/odometry epoch.",
+    "observed_symptom": "During the duplicate-server state, /clock and odometry/LiDAR message stamps came from different simulation-time epochs; the strict preflight correctly rejected odometry and LiDAR as stale even though messages were being delivered."
+  },
+  "recovery": {
+    "actions": [
+      "Stopped the unintended robofix_warehouse_v2.sdf server.",
+      "Stopped the legacy root-owned robofix_single_robot.sdf server from the container root context.",
+      "Updated simulation/start_single_robot.sh so its narrowly scoped restart cleanup uses root; the subsequent Gazebo server and ROS bridge are still launched as ubuntu.",
+      "Restarted the single-robot Gazebo world from simulation/robofix_single_robot.sdf.",
+      "Recreated SLAM and Nav2 sidecars with deployment/physical_ai/scripts/start_autonomy.sh, clearing old TF buffers and rebuilding the map from the fresh simulation."
+    ],
+    "verified_process_state": {
+      "gazebo_servers": 1,
+      "active_gazebo_command": "ign gazebo -s -r /tmp/robofix_single_robot.sdf",
+      "gazebo_owner": "ubuntu",
+      "bridge_publishers": {
+        "odometry": 1,
+        "lidar": 1,
+        "clock": 1,
+        "command_subscriber": 1
+      },
+      "robot_model_pose_xyz_m": [
+        -0.000001,
+        2,
+        0.325003
+      ],
+      "robot_model_yaw_rad": 0
+    }
+  },
+  "timebase_measurement_after_recovery": {
+    "probe": "2,216 samples over approximately two seconds using ROS /clock, odometry, filtered LiDAR and map->odom TF.",
+    "map_to_odom_stamp_minus_clock_s": {
+      "minimum": 0.376,
+      "maximum": 0.484,
+      "mean": 0.428
+    },
+    "odometry_stamp_minus_clock_s": {
+      "minimum": -0.051,
+      "maximum": 0,
+      "mean": -0.025
+    },
+    "lidar_stamp_minus_clock_s": {
+      "minimum": -0.12,
+      "maximum": -0.014,
+      "mean": -0.066
+    },
+    "transform_edge_age_seconds_against_ros_clock": {
+      "map_to_odom": {
+        "minimum": -0.483,
+        "maximum": -0.371
+      },
+      "odom_to_drive_axle": {
+        "minimum": 0,
+        "maximum": 0.052
+      },
+      "map_to_drive_axle": {
+        "minimum": 0,
+        "maximum": 0.052
+      }
+    },
+    "interpretation": "The odometry and LiDAR message stamps now share the simulation clock epoch. SLAM Toolbox's map->odom edge is consistently about 0.43 seconds future-dated relative to /clock in this setup; the composed map->drive_axle transform remains fresh because its latest common dynamic timestamp is the odometry transform."
+  },
+  "software_corrections": {
+    "deployment/physical_ai/scripts/route_frames.py": [
+      "Added a pure planar odom-to-map point transform helper.",
+      "Added a finite-value and transform-age validator.",
+      "Calibrated the map->odom future-stamp tolerance to 0.60 seconds based on the measured 0.376-0.484 second offset; maximum stale age remains 1.0 second."
+    ],
+    "deployment/physical_ai/scripts/nav2_obstacle_course.py": [
+      "Removed the single map->odom transform snapshot taken before the entire waypoint loop.",
+      "The course now fetches and validates a fresh map->odom transform immediately before each waypoint.",
+      "The current transform age and translation are included in the patrol-state log.",
+      "If a fresh transform is unavailable, the patrol stops before submitting that waypoint."
+    ],
+    "deployment/physical_ai/scripts/start_autonomy.sh": [
+      "Mounts route_frames.py into /config so the obstacle-course script can import its shared transform helpers."
+    ],
+    "simulation/start_single_robot.sh": [
+      "Uses root only for cleanup of the deployment's explicitly named legacy Gazebo, ROS-Gazebo bridge and TF launch processes.",
+      "Continues to launch the simulator, bridge and sensor publishers as ubuntu."
+    ],
+    "tests": [
+      "Added route-frame rotation, translation, non-finite and freshness regression tests.",
+      "Added restart-cleanup regression tests to ensure root-owned leftovers are cleaned without targeting arbitrary Gazebo worlds."
+    ]
+  },
+  "final_preflight": {
+    "result": "PASS",
+    "exit_code": 0,
+    "measurements": {
+      "costmap_receive_age_s": 0.036,
+      "costmap_message_stamp_age_s": 0.038,
+      "odometry_receive_age_s": 0.037,
+      "odometry_message_stamp_age_s": 0.037,
+      "lidar_receive_age_s": 0.001,
+      "lidar_message_stamp_age_s": 0.037,
+      "high_cost_cells_cost_ge_90_inside_footprint": 0,
+      "unknown_cells_inside_footprint": 0,
+      "lethal_cost_100_cells_inside_footprint": 0,
+      "linear_velocity_mps": 0,
+      "angular_velocity_radps": 0,
+      "front_scan_min_range_m": 2.05,
+      "stationary": true
+    },
+    "autonomy_verification": {
+      "slam_map_publisher_count": 1,
+      "filtered_lidar_publisher_count": 1,
+      "nav2_lifecycle_nodes_active": 7,
+      "tf_chain": "PASS",
+      "global_costmap_publisher_count": 1,
+      "local_costmap_publisher_count": 1,
+      "guarded_velocity_relay_present": true
+    }
+  },
+  "planner_only_short_segment": {
+    "mode": "ComputePathToPose only; no NavigateToPose action and no cmd_vel command",
+    "requested_distance_m": 0.2,
+    "path_length_m": 0.2,
+    "path_pose_count": 3,
+    "transform_age_s": 0.033,
+    "global_costmap": {
+      "strict_footprint_clear": false,
+      "maximum_sampled_cost": 0,
+      "unknown_footprint_samples": 4,
+      "lethal_footprint_samples": 0,
+      "first_unknown_cell_xy_m": [
+        0.951,
+        -0.293
+      ],
+      "first_affected_path_pose_xy_m": [
+        0.651,
+        0.007
+      ]
+    },
+    "local_costmap": {
+      "strict_footprint_clear": true,
+      "maximum_sampled_cost": 0,
+      "unknown_footprint_samples": 0,
+      "lethal_footprint_samples": 0
+    },
+    "decision": "Do not execute this candidate. Local costmap is clear, but the global costmap contains unknown cells under the full footprint at an intermediate path sample. Unknown-space safety rules were not weakened."
+  },
+  "validation": {
+    "python_compile": "PASS",
+    "bash_syntax": "PASS",
+    "route_frame_targeted_tests": 15,
+    "full_project_tests": 154,
+    "full_project_test_command": "PYTHONPATH=. .venv/bin/python -m pytest -q tests --ignore=tests/test_olostep_research.py --import-mode=importlib",
+    "git_diff_check": "PASS"
+  },
+  "safety_and_limits": [
+    "No navigation goal was submitted during the final planner-only check.",
+    "No velocity command was published by the diagnostic scripts.",
+    "The robot remains stationary at its SDF spawn pose.",
+    "The relay footprint threshold remains 90; unknown cells inside the footprint remain blocked.",
+    "No controller, velocity-smoother, reverse-motion or Nav2 costmap safety threshold was relaxed.",
+    "The full obstacle course is not yet validated; the current 0.20 m candidate is withheld because the global footprint check found unknown cells."
+  ],
+  "next_gate": "Resolve why the fresh SLAM global map leaves four unknown footprint samples on the short forward path, then rerun planner-only global/local footprint checks before any supervised movement benchmark."
+}

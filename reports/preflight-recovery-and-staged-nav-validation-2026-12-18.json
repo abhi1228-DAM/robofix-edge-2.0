@@ -1,0 +1,192 @@
+{
+  "title": "RoboFix preflight recovery and staged navigation validation",
+  "performed_utc": "2026-12-18T08:52:11Z",
+  "branch": "judges-feedback/fixes",
+  "environment": {
+    "simulator": "Gazebo Fortress in autofleet-desktop",
+    "autonomy": "ROS 2 Humble, SLAM Toolbox, Nav2",
+    "physical_hardware": false,
+    "test_scope": "simulation only"
+  },
+  "preflight_recovery": {
+    "initial_cause": "The previous robot pose was inside the inflated costmap safety band around obstacle_a. Two cost>=90 cells overlapped the configured footprint, so the guarded relay correctly blocked motion.",
+    "false_fix_rejected": "A Gazebo set_pose teleport moved the model but did not reset its odometry publisher. The apparent preflight pass after this teleport was rejected as an inconsistent world/odometry state.",
+    "recovery": [
+      "Restarted only the Gazebo server from the checked-in simulation/robofix_single_robot.sdf to restore a consistent SDF spawn and odometry origin.",
+      "Recreated the SLAM and Nav2 autonomy sidecars with deployment/physical_ai/scripts/start_autonomy.sh so stale TF buffers from the previous Gazebo clock were removed.",
+      "Reran deployment/physical_ai/scripts/verify_autonomy.sh."
+    ],
+    "verified_status": {
+      "preflight": "PASS, exit code 0",
+      "freshness_costmap_s": 0.087,
+      "freshness_odometry_s": 0.035,
+      "freshness_lidar_s": 0.026,
+      "footprint_cost_ge_90_cells_inside": 0,
+      "unknown_cells_inside": 0,
+      "lethal_cost_100_cells_inside": 0,
+      "linear_velocity_mps": 0,
+      "angular_velocity_radps": 0,
+      "stationary": true,
+      "front_scan_min_m": 2.566,
+      "safety_threshold_changed": false
+    },
+    "autonomy_verification": {
+      "lidar_self_filter_publisher_count": 1,
+      "slam_map_publisher_count": 1,
+      "nav2_lifecycle_nodes_active": 7,
+      "tf_chain": "PASS",
+      "local_costmap_publisher_count": 1,
+      "global_costmap_publisher_count": 1,
+      "navigation_actions_available": true,
+      "guarded_velocity_relay_present": true
+    }
+  },
+  "long_course_attempt": {
+    "previous_failure": {
+      "terminal_status": "ABORTED (Nav2 result status 6)",
+      "robot_motion": false,
+      "cause": "Nav2 kept TF buffers across the Gazebo simulation clock reset and emitted TF_OLD_DATA warnings. Recreating the autonomy sidecars cleared the stale TF cache."
+    },
+    "after_clean_autonomy_restart": {
+      "patrol_step": "One waypoint only, odom target (0.0, 3.0)",
+      "terminal_status": "TIMEOUT",
+      "final_odometry_chassis_pose": {
+        "x_m": 0.0394,
+        "y_m": 3.158,
+        "yaw_rad": 1.633
+      },
+      "final_drive_axle_pose_odom": {
+        "x_m": 0.005,
+        "y_m": 3.711,
+        "yaw_rad": 1.633
+      },
+      "final_drive_axle_pose_map": {
+        "x_m": 0.528,
+        "y_m": 3.104,
+        "yaw_rad": 1.629
+      },
+      "final_velocity": {
+        "linear_mps": 0,
+        "angular_radps": 0
+      },
+      "strict_preflight_after_stop": "PASS",
+      "interpretation": "The first long waypoint did not complete. SLAM map-to-odom changed during the trial and the map-frame robot pose remained about 0.54 m from the requested point. The course is not validated. Do not treat proximity in odometry alone as goal success."
+    }
+  },
+  "staged_short_goal_trials": [
+    {
+      "requested_distance_m": 0.2,
+      "action_status": "SUCCEEDED",
+      "goal_completion_verified": true,
+      "start_map_pose": [
+        0.5284,
+        3.1037,
+        1.6293
+      ],
+      "goal_map_xy": [
+        0.5167,
+        3.3034
+      ],
+      "final_map_pose": [
+        0.5255,
+        3.2201,
+        1.6081
+      ],
+      "achieved_displacement_m": 0.1164,
+      "final_position_error_m": 0.0837,
+      "xy_goal_tolerance_m": 0.12,
+      "elapsed_wall_s": 2.392,
+      "final_stationary": true,
+      "final_footprint_clear": true,
+      "final_sensor_ages_s": {
+        "costmap": 0.057,
+        "odometry": 0.045,
+        "lidar": 0.022
+      }
+    },
+    {
+      "requested_distance_m": 0.2,
+      "action_status": "SAFETY_CANCELLED_SENSOR_STALE",
+      "goal_completion_verified": false,
+      "start_map_pose": [
+        0.5255,
+        3.2201,
+        1.6081
+      ],
+      "goal_map_xy": [
+        0.5181,
+        3.42
+      ],
+      "final_map_pose": [
+        0.5264,
+        3.2465,
+        1.6047
+      ],
+      "achieved_displacement_m": 0.0264,
+      "final_position_error_m": 0.1736,
+      "elapsed_wall_s": 2.466,
+      "final_stationary": true,
+      "final_footprint_clear": true,
+      "final_sensor_ages_s": {
+        "costmap": 0.331,
+        "odometry": 0.135,
+        "lidar": 0.033
+      },
+      "interpretation": "The benchmark canceled when its live freshness guard briefly detected stale input. The robot stopped, and the final safety check showed a clear footprint."
+    }
+  ],
+  "next_route_check": {
+    "requested_increment_m": 0.2,
+    "mode": "planner-only; ComputePathToPose; no navigation goal",
+    "current_map_pose": [
+      0.526,
+      3.247,
+      1.605
+    ],
+    "computed_path_length_m": 3.374,
+    "strict_global_costmap_clear": false,
+    "global_max_cost": 99,
+    "global_blocked_pose_samples": 14,
+    "global_first_block": {
+      "cost": 92,
+      "cell_xy_m": [
+        0.99,
+        5.57
+      ],
+      "path_pose_xy_m": [
+        0.41,
+        4.53
+      ]
+    },
+    "strict_local_costmap_clear": false,
+    "local_first_block": {
+      "cost": 99,
+      "cell_xy_m": [
+        0.58,
+        6.23
+      ],
+      "path_pose_xy_m": [
+        -0.11,
+        5.13
+      ]
+    },
+    "interpretation": "The global and local costmaps do not currently certify the next straight-ahead segment. The planner returned a detouring path toward the north-wall inflation region, so another navigation goal was not sent."
+  },
+  "current_state": {
+    "latest_preflight": "PASS",
+    "robot_stationary": true,
+    "footprint_clear": true,
+    "nav2_reverse_expansion": false,
+    "controller_reverse_min_velocity_mps": -0.02,
+    "relay_threshold_cost": 90,
+    "no_safety_thresholds_weakened": true,
+    "full_obstacle_course_complete": false
+  },
+  "limitations": [
+    "The 0.20 m success is one simulation trial; it is not a successful obstacle-course benchmark.",
+    "The second 0.20 m trial was canceled by the benchmark freshness guard and is not counted as a success.",
+    "The six-waypoint route that previously passed against an older map was not revalidated against the freshly rebuilt SLAM map, which contains unknown regions. It must not be used as an approved route yet.",
+    "No physical hardware was operated or evaluated."
+  ],
+  "next_gate": "Reconcile SLAM map-to-odom drift and the live global/local costmap corridor, then rerun planner-only footprint checks. Resume the course only when each segment is clear under the relay's unchanged cost>=90 and unknown-is-blocked rules."
+}

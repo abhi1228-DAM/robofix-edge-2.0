@@ -550,6 +550,15 @@ def _render_live_scene_fragment():
         "status": "UNAVAILABLE", "error": "The live ROS snapshot is unavailable."
     }
 
+    # A new monitor session represents a new map/odometry epoch. Do not
+    # connect the previous world trajectory to the new one.
+    session_id = snapshot.get("session_id")
+    if session_id and session_id != st.session_state.get("robofix_snapshot_session"):
+        for key in ("robofix_last_blue_odometry", "robofix_last_lidar",
+                    "robofix_blue_trajectory_v3", "robofix_live_map_trajectory_v1"):
+            st.session_state.pop(key, None)
+        st.session_state["robofix_snapshot_session"] = session_id
+
     # The same ROS snapshot already contains odometry, so do not spawn an
     # additional `ros2 topic echo` subprocess just for the 3D robot.
     odom = snapshot.get("odom")
@@ -643,7 +652,7 @@ def _render_live_scene_fragment():
     map_history_key = "robofix_live_map_trajectory_v1"
     map_history = list(st.session_state.get(map_history_key, []))
     robot_map_pose = snapshot.get("robot")
-    if isinstance(robot_map_pose, dict):
+    if snapshot_fresh and isinstance(robot_map_pose, dict):
         point = [float(robot_map_pose["x"]), float(robot_map_pose["y"])]
         if not map_history or (abs(point[0] - map_history[-1][0]) + abs(point[1] - map_history[-1][1])) >= 0.025:
             map_history.append(point)
@@ -652,7 +661,7 @@ def _render_live_scene_fragment():
 
     scene_col, map_col = st.columns([1.12, 1.0], gap="medium")
     with scene_col:
-        st.markdown("#### 3D Gazebo digital twin")
+        st.markdown("#### Warehouse V2 digital twin")
         _render_scene_snapshot(snapshot)
     with map_col:
         st.markdown("#### Live perception & mapping")

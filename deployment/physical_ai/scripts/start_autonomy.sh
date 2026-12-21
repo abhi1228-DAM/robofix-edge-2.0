@@ -63,6 +63,7 @@ docker run -d \
   --volume "$SCRIPT_DIR/scan_self_filter.py:/config/scan_self_filter.py:ro" \
   --volume "$SCRIPT_DIR/scan_geometry.py:/config/scan_geometry.py:ro" \
   --volume "$SCRIPT_DIR/live_map_snapshot.py:/config/live_map_snapshot.py:ro" \
+  --volume "$SCRIPT_DIR/sensor_freshness.py:/config/sensor_freshness.py:ro" \
   --volume "$SCRIPT_DIR/live_map_monitor.py:/config/live_map_monitor.py:ro" \
   --volume "$SCRIPT_DIR/frontier_geometry.py:/config/frontier_geometry.py:ro" \
   --volume "$MAP_DIR:/maps" \

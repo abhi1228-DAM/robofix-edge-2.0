@@ -7,7 +7,7 @@ h3{margin:0;font-size:14px;letter-spacing:.08em;color:#dff4ff}
 #status{font-size:10px;color:#75d8c4;border:1px solid #245c61;border-radius:20px;padding:5px 8px}
 #canvasWrap{height:385px;background:#081827;border:1px solid #1d3a53;border-radius:10px;overflow:hidden}
 canvas{width:100%;height:100%;display:block}
-#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+#metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:9px}
 .metric{background:#0d263d;border:1px solid #1d4562;border-radius:8px;padding:8px;min-width:0}
 .metric b{display:block;font-size:9px;color:#7fa8c7;letter-spacing:.08em}
 .metric span{display:block;margin-top:4px;font-size:14px;font-weight:750;color:#eaf7ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -23,6 +23,7 @@ canvas{width:100%;height:100%;display:block}
   <div class="metric"><b>ROBOT POSE</b><span id="pose">WAITING</span></div>
   <div class="metric"><b>LiDAR RETURNS</b><span id="returns">WAITING</span></div>
   <div class="metric"><b>NAV2 STATE</b><span id="nav">IDLE</span></div>
+  <div class="metric"><b>MOTION SAFETY</b><span id="safety">WAITING</span></div>
  </div>
  <div id="activity">Waiting for live SLAM map, robot transform and LiDAR messages. No simulated map is substituted.</div>
  <div id="legend"><span><i class="dot" style="background:#182b3b"></i>Unknown</span><span><i class="dot" style="background:#c8d9df"></i>Free</span><span><i class="dot" style="background:#27b9ef"></i>Occupied</span><span><i class="dot" style="background:#e6a94c"></i>Robot</span><span><i class="dot" style="background:#65f0dc"></i>Live scan</span><span><i class="dot" style="background:#f0a6ff"></i>Frontiers</span><span><i class="dot" style="background:#8dff83"></i>Active target</span></div>
@@ -33,7 +34,8 @@ const canvas=document.getElementById('map'),ctx=canvas.getContext('2d');
 function draw(){
  const W=canvas.width,H=canvas.height;
  ctx.fillStyle='#071522';ctx.fillRect(0,0,W,H);
- const m=DATA.map,robot=DATA.robot,scan=DATA.scan;
+ const live=DATA.status==='LIVE';
+ const m=DATA.map,robot=live?DATA.robot:null,scan=live?DATA.scan:null;
  if(!m){ctx.fillStyle='#8fb4d0';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText('WAITING FOR LIVE SLAM MAP',W/2,H/2-8);ctx.font='12px system-ui';ctx.fillText('SLAM Toolbox must publish /map from real LiDAR observations',W/2,H/2+20);return;}
  const margin=22,scale=Math.min((W-2*margin)/m.width,(H-2*margin)/m.height);
  const mapW=m.width*scale,mapH=m.height*scale,left=(W-mapW)/2,top=(H-mapH)/2;
@@ -49,14 +51,14 @@ function draw(){
    DATA.trajectory.forEach((p,i)=>{if(i===0)ctx.moveTo(px(p[0]),py(p[1]));else ctx.lineTo(px(p[0]),py(p[1]));});ctx.stroke();
  }
  // Frontier candidates are emitted by the live exploration process.
- if(Array.isArray(DATA.frontiers)){
+ if(live&&Array.isArray(DATA.frontiers)){
    ctx.fillStyle='#f0a6ff';
    for(const p of DATA.frontiers){
      if(!Array.isArray(p)||p.length!==2)continue;
      ctx.beginPath();ctx.arc(px(p[0]),py(p[1]),Math.max(2,scale*1.2),0,Math.PI*2);ctx.fill();
    }
  }
- if(DATA.active_frontier){
+ if(live&&DATA.active_frontier){
    const fx=px(DATA.active_frontier.x),fy=py(DATA.active_frontier.y);
    ctx.strokeStyle='#8dff83';ctx.lineWidth=2.5;ctx.beginPath();
    ctx.arc(fx,fy,Math.max(7,scale*3.0),0,Math.PI*2);ctx.stroke();
@@ -84,18 +86,25 @@ function draw(){
 }
 function updateRoboFixMap(snapshot){
   DATA = snapshot || {};
-const map=DATA.map,robot=DATA.robot,scan=DATA.scan;
+const live=DATA.status==='LIVE';
+const map=DATA.map,robot=live?DATA.robot:null,scan=live?DATA.scan:null;
 const status=document.getElementById('status');
 status.textContent=DATA.status==='LIVE'&&map?'SLAM MAP LIVE':(DATA.status||'UNAVAILABLE').replaceAll('_',' ');
-status.style.color=map?'#75d8c4':'#f0bd70';
-document.getElementById('pose').textContent=robot?robot.x.toFixed(2)+' / '+robot.y.toFixed(2)+' m':(DATA.odom?DATA.odom.x.toFixed(2)+' / '+DATA.odom.y.toFixed(2)+' odom':'UNAVAILABLE');
+status.style.color=DATA.status==='LIVE'&&map?'#75d8c4':'#f0bd70';
+document.getElementById('pose').textContent=robot?robot.x.toFixed(2)+' / '+robot.y.toFixed(2)+' m':(live&&DATA.odom?DATA.odom.x.toFixed(2)+' / '+DATA.odom.y.toFixed(2)+' odom':'UNAVAILABLE');
 document.getElementById('returns').textContent=scan?scan.valid_count+'/'+scan.sample_count:'NO SCAN';
-document.getElementById('nav').textContent=DATA.navigation||'UNKNOWN';
+document.getElementById('nav').textContent=live?(DATA.navigation||'UNKNOWN'):'UNVERIFIED';
+const safety=String(live?(DATA.safety||'WAITING_FOR_RELAY'):'UNVERIFIED');
+const safetyCode=safety.split(':')[0].trim();
+const safetyElement=document.getElementById('safety');
+safetyElement.textContent=safetyCode.replaceAll('_',' ');
+safetyElement.style.color=safetyCode==='MOTION ALLOWED'||safetyCode==='MOTION_ALLOWED'?'#75d8c4':(safetyCode==='BLOCKED'?'#f0bd70':'#eaf7ff');
 let activity='';
-if(map){const total=(map.free_cells||0)+(map.occupied_cells||0)+(map.unknown_cells||0);const known=(map.free_cells||0)+(map.occupied_cells||0);const gridCoverage=total?100*known/total:0;const coverage=Number.isFinite(map.arena_coverage_pct)?map.arena_coverage_pct:gridCoverage;const observed=(map.arena_known_cells==null?known:map.arena_known_cells);const cell=(map.source_resolution||0.05);const area=observed*cell*cell;activity='ARENA COVERAGE: '+coverage.toFixed(1)+'% · '+area.toFixed(1)+' m² observed of the defined room. Current SLAM grid: '+gridCoverage.toFixed(1)+'% known across '+map.source_width+' × '+map.source_height+' cells. ';if(DATA.frontiers&&DATA.frontiers.length)activity+='Frontier targets: '+DATA.frontiers.length+'. ';if(DATA.active_frontier)activity+='Current target: ('+DATA.active_frontier.x.toFixed(2)+', '+DATA.active_frontier.y.toFixed(2)+') m. ';activity+='Blue cells are LiDAR-mapped obstacles; dark cells remain unknown. ';}
+if(map){const total=(map.free_cells||0)+(map.occupied_cells||0)+(map.unknown_cells||0);const known=(map.free_cells||0)+(map.occupied_cells||0);const gridCoverage=total?100*known/total:0;const coverage=Number.isFinite(map.arena_coverage_pct)?map.arena_coverage_pct:gridCoverage;const observed=(map.arena_known_cells==null?known:map.arena_known_cells);const cell=(map.source_resolution||0.05);const area=observed*cell*cell;activity=(live?'ARENA COVERAGE: ':'LAST KNOWN MAP (not live): ')+coverage.toFixed(1)+'% · '+area.toFixed(1)+' m² observed of the defined room. Current SLAM grid: '+gridCoverage.toFixed(1)+'% known across '+map.source_width+' × '+map.source_height+' cells. ';if(live&&DATA.frontiers&&DATA.frontiers.length)activity+='Frontier targets: '+DATA.frontiers.length+'. ';if(live&&DATA.active_frontier)activity+='Current target: ('+DATA.active_frontier.x.toFixed(2)+', '+DATA.active_frontier.y.toFixed(2)+') m. ';activity+='Blue cells are LiDAR-mapped obstacles; dark cells remain unknown. ';}
 else activity=DATA.error||'SLAM map not received yet. Check /map publisher and live simulation clock.';
 if(scan)activity+=' LiDAR: '+scan.valid_count+' valid returns'+(scan.nearest_m==null?'':', nearest '+scan.nearest_m.toFixed(2)+' m')+'.';
-if(DATA.tf)activity+=' TF map→drive axle: '+(DATA.tf.map_to_drive_axle?'VERIFIED':'WAITING')+' · chassis→LiDAR: '+(DATA.tf.chassis_to_lidar?'VERIFIED':'WAITING')+'.';
+if(live&&DATA.tf)activity+=' TF map→drive axle: '+(DATA.tf.map_to_drive_axle?'VERIFIED':'WAITING')+' · chassis→LiDAR: '+(DATA.tf.chassis_to_lidar?'VERIFIED':'WAITING')+'.';
+activity+=' Motion safety: '+safety+'.';
 document.getElementById('activity').textContent=activity;
 draw();
 }

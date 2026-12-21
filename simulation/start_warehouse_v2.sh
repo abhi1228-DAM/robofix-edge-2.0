@@ -5,15 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONTAINER="autofleet-desktop"
 WORLD="${ROOT}/simulation/robofix_warehouse_v2.sdf"
 AUTOFLEET_PACKAGE="${HOME}/autofleet-edge/ros2_ws/src/autofleet_navigation"
-RESTART=0
-if [[ "${1:-}" == "--restart" ]]; then
-  RESTART=1
-elif [[ -n "${1:-}" ]]; then
-  echo "Usage: $0 [--restart]"
-  exit 2
-fi
-
-if [[ "$RESTART" != "1" ]]; then
+if [[ "$#" != 1 || "${1:-}" != "--restart" ]]; then
   echo "Warehouse V2 requires --restart to prevent conflicting simulation processes." >&2
   exit 2
 fi
@@ -41,67 +33,94 @@ docker exec --user ubuntu "$CONTAINER" bash -lc '
   colcon build --symlink-install --packages-select autofleet_navigation
 '
 
-if [[ "$RESTART" == "1" ]]; then
-  echo "Restarting only the named RoboFix Gazebo server and its ROS-Gazebo bridge..."
+# Validate the exact world before interrupting the current simulation.
+docker cp "$WORLD" "${CONTAINER}:/tmp/robofix_warehouse_v2.next.sdf" >/dev/null
+docker exec --user ubuntu "$CONTAINER" ign sdf -k /tmp/robofix_warehouse_v2.next.sdf
+docker cp "${ROOT}/simulation/warehouse_smoke.py" "${CONTAINER}:/tmp/robofix_warehouse_smoke.py" >/dev/null
+
+# Stop only the named simulation sidecars, so old navigation goals and ROS
+# time state cannot carry over into a reset. Do not launch autonomy here.
+for sidecar in robofix-nav2 robofix-slam; do
+  if [[ "$(docker inspect -f '{{.State.Running}}' "$sidecar" 2>/dev/null || true)" == true ]]; then
+    docker stop "$sidecar" >/dev/null
+  fi
+done
+echo "Stopping the previous RoboFix simulation (including root-owned servers)..."
+docker exec --user root "$CONTAINER" bash -lc '
+  pkill -TERM -f "[i]gn gazebo -s -r /tmp/robofix_(single_robot|warehouse_v2)\.sdf" || true
+  pkill -TERM -f "[/]opt/ros/humble/bin/ros2 run ros_gz_bridge parameter_bridge" || true
+  pkill -TERM -f "[/]opt/ros/humble/lib/ros_gz_bridge/parameter_bridge" || true
+  pkill -TERM -f "[/]opt/ros/humble/bin/ros2 launch autofleet_navigation physical_ai_sensors.launch.py" || true
+  pkill -TERM -f "[/]home/ubuntu/autofleet_ws/install/autofleet_navigation/lib/autofleet_navigation/odom_tf_broadcaster" || true
+  pkill -TERM -f "[/]opt/ros/humble/lib/tf2_ros/static_transform_publisher" || true
+  for attempt in {1..15}; do
+    if ! pgrep -f "[i]gn gazebo -s|[/]opt/ros/humble/lib/ros_gz_bridge/parameter_bridge|[/]opt/ros/humble/bin/ros2 launch autofleet_navigation physical_ai_sensors.launch.py|[/]home/ubuntu/autofleet_ws/install/autofleet_navigation/lib/autofleet_navigation/odom_tf_broadcaster|[/]opt/ros/humble/lib/tf2_ros/static_transform_publisher" >/dev/null; then
+      exit 0
+    fi
+    sleep 1
+  done
+  echo "Conflicting simulator or integration processes remain; refusing to start another server." >&2
+  exit 1
+'
+# Verify transport discovery is also clear. Refuse an overlapping world.
+topics="$(docker exec --user ubuntu "$CONTAINER" ign topic -l)"
+if grep -Fxq "/world/diff_drive/stats" <<< "$topics"; then
+  echo "Another diff_drive world is still visible; refusing to start." >&2
+  exit 1
+fi
+
+docker exec --user root "$CONTAINER" mv /tmp/robofix_warehouse_v2.next.sdf /tmp/robofix_warehouse_v2.sdf
+docker exec -d --user ubuntu "$CONTAINER" bash -lc 'export DISPLAY=:1 LIBGL_ALWAYS_SOFTWARE=1; exec ign gazebo -s -r /tmp/robofix_warehouse_v2.sdf >/tmp/robofix_warehouse_v2.log 2>&1'
+
+# Topic existence alone cannot distinguish Warehouse V2 from the old arena.
+# Read the real model pose stream and require the rack/conveyor model names.
+verify_world() {
   docker exec --user ubuntu "$CONTAINER" bash -lc '
-    pkill -f "[i]gn gazebo -s -r /tmp/robofix_single_robot.sdf" 2>/dev/null || true
-    pkill -f "[i]gn gazebo -s -r /tmp/robofix_warehouse_v2.sdf" 2>/dev/null || true
-    pkill -f "[/]opt/ros/humble/bin/ros2 run ros_gz_bridge parameter_bridge" 2>/dev/null || true
-    pkill -f "[/]opt/ros/humble/lib/ros_gz_bridge/parameter_bridge" 2>/dev/null || true
-    pkill -f "[/]opt/ros/humble/bin/ros2 launch autofleet_navigation physical_ai_sensors.launch.py" 2>/dev/null || true
-    pkill -f "[/]home/ubuntu/autofleet_ws/install/autofleet_navigation/lib/autofleet_navigation/odom_tf_broadcaster" 2>/dev/null || true
-    pkill -f "[/]opt/ros/humble/lib/tf2_ros/static_transform_publisher" 2>/dev/null || true
+    set -o pipefail
+    timeout 5s ign topic -e -t /world/diff_drive/pose/info -n 1 --json-output |
+      python3 /tmp/robofix_warehouse_smoke.py scene
   '
-  sleep 2
-fi
-
-docker cp "$WORLD" "${CONTAINER}:/tmp/robofix_warehouse_v2.sdf" >/dev/null
-
-# Start one detached Gazebo server. Docker's detached exec owns the process
-# lifecycle; nohup inside a non-detached exec can leave the server orphaned.
-if ! docker exec --user ubuntu "$CONTAINER" bash -lc 'pgrep -f "[i]gn gazebo -s -r /tmp/robofix_warehouse_v2.sdf" >/dev/null'; then
-  docker exec -d --user ubuntu "$CONTAINER" bash -lc 'export DISPLAY=:1 LIBGL_ALWAYS_SOFTWARE=1; exec ign gazebo -s -r /tmp/robofix_warehouse_v2.sdf >/tmp/robofix_gazebo.log 2>&1'
-fi
-
-# Wait for the real Gazebo LiDAR topic before starting the ROS bridge.
-for attempt in {1..15}; do
-  if docker exec --user ubuntu "$CONTAINER" ign topic -l 2>/dev/null | grep -qx "/model/vehicle_blue/scan"; then
+}
+ready=0
+for attempt in {1..12}; do
+  if verify_world && topics="$(docker exec --user ubuntu "$CONTAINER" ign topic -l)" && grep -Fxq "/model/vehicle_blue/scan" <<< "$topics"; then
+    ready=1
     break
   fi
   sleep 1
 done
-if ! docker exec --user ubuntu "$CONTAINER" ign topic -l 2>/dev/null | grep -qx "/model/vehicle_blue/scan"; then
-  echo "Gazebo LiDAR did not become available. Check autofleet-desktop:/tmp/robofix_gazebo.log." >&2
-  docker exec --user ubuntu "$CONTAINER" tail -60 /tmp/robofix_gazebo.log >&2 || true
+if [[ "$ready" != 1 ]]; then
+  echo "Warehouse scene verification failed. See Gazebo log." >&2
+  docker exec --user ubuntu "$CONTAINER" tail -60 /tmp/robofix_warehouse_v2.log >&2 || true
   exit 1
 fi
 
 # One bridge process exposes blue odometry, velocity and real LiDAR scans.
 # This creates a control channel but sends no velocity command.
 if ! docker exec --user ubuntu "$CONTAINER" pgrep -f "[/]opt/ros/humble/lib/ros_gz_bridge/parameter_bridge" >/dev/null 2>&1; then
-  docker exec --user ubuntu "$CONTAINER" bash -lc '
+  docker exec -d --user ubuntu "$CONTAINER" bash -lc '
     source /opt/ros/humble/setup.bash
-    nohup ros2 run ros_gz_bridge parameter_bridge \
+    exec ros2 run ros_gz_bridge parameter_bridge \
       "/model/vehicle_blue/cmd_vel@geometry_msgs/msg/Twist]ignition.msgs.Twist" \
       "/model/vehicle_blue/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry" \
       "/model/vehicle_blue/scan@sensor_msgs/msg/LaserScan[ignition.msgs.LaserScan" \
       "/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" \
-      >/tmp/robofix_bridge.log 2>&1 </dev/null &
+      >/tmp/robofix_bridge.log 2>&1 </dev/null
   '
 fi
 
 # Launch the odometry->base and base->LiDAR TF publishers from AutoFleet-Edge.
 if ! docker exec --user ubuntu "$CONTAINER" bash -lc 'pgrep -f "[/]opt/ros/humble/bin/ros2 launch autofleet_navigation physical_ai_sensors.launch.py" >/dev/null'; then
-  docker exec --user ubuntu "$CONTAINER" bash -lc '
+  docker exec -d --user ubuntu "$CONTAINER" bash -lc '
     source /opt/ros/humble/setup.bash
     source /home/ubuntu/autofleet_ws/install/setup.bash
-    nohup ros2 launch autofleet_navigation physical_ai_sensors.launch.py \
+    exec ros2 launch autofleet_navigation physical_ai_sensors.launch.py \
       start_gazebo:=false start_bridge:=false \
-      >/tmp/autofleet_sensors_launch.log 2>&1 </dev/null &
+      >/tmp/autofleet_sensors_launch.log 2>&1 </dev/null
   '
 fi
 
-echo "RoboFix Warehouse V2 Gazebo environment started. No movement command was sent."
+echo "Warehouse geometry detected. Checking integration before declaring success..."
 echo "Waiting for required integration nodes to appear in the ROS graph..."
 docker exec --user ubuntu "$CONTAINER" bash -lc '
   source /opt/ros/humble/setup.bash
@@ -137,7 +156,7 @@ docker exec --user ubuntu "$CONTAINER" bash -lc '
     fi
     echo "$required_node"
   done
-  echo "ROS-Gazebo bridge is verified through live odometry, LiDAR, command and clock topic endpoints below."
+  echo "Checking ROS-Gazebo endpoint counts..."
   echo "--- Blue robot topics ---"
   grep "/model/vehicle_blue/" <<< "$topic_list"
   echo "--- Odometry publisher ---"
@@ -152,10 +171,22 @@ docker exec --user ubuntu "$CONTAINER" bash -lc '
   echo "--- Simulation clock ---"
   clock_info="$(ros2 topic info /clock)"
   echo "$clock_info"
-  grep -q "Publisher count: 1" <<< "$odom_info"
-  grep -q "Subscription count: 1" <<< "$cmd_info"
-  grep -q "Publisher count: 1" <<< "$scan_info"
-  grep -q "Publisher count: 1" <<< "$clock_info"
-  timeout 5s ros2 topic echo --once /clock >/dev/null
-  timeout 5s ros2 topic echo --once /model/vehicle_blue/scan --field header >/dev/null
+  grep -qx "Publisher count: 1" <<< "$odom_info"
+  grep -qx "Subscription count: 1" <<< "$cmd_info"
+  grep -qx "Publisher count: 1" <<< "$scan_info"
+  grep -qx "Publisher count: 1" <<< "$clock_info"
 '
+
+# A second world verification after bridge startup prevents a stale-topic
+# false positive. Check a single active server and simultaneous ROS timestamps.
+docker exec --user root "$CONTAINER" bash -lc '
+  mapfile -t servers < <(pgrep -af "[i]gn gazebo -s")
+  [[ "${#servers[@]}" == 1 && "${servers[0]}" == *"/tmp/robofix_warehouse_v2.sdf"* ]]
+'
+verify_world
+docker exec --user ubuntu "$CONTAINER" bash -lc '
+  source /opt/ros/humble/setup.bash
+  timeout 20s python3 /tmp/robofix_warehouse_smoke.py ros
+'
+echo "WAREHOUSE V2 VERIFIED: unique server, correct models, synchronized ROS streams."
+echo "No motion command or navigation goal was sent. Autonomy sidecars remain stopped."

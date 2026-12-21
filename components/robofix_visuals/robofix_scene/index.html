@@ -31,9 +31,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050d19;col
   <canvas id="scene"></canvas>
   <div id="topbar">
     <div>
-      <div class="brand">Single-robot diagnostics environment</div>
+      <div class="brand">Warehouse research facility</div>
       <div class="heading">ROBOFIX <span>AI</span></div>
-      <div class="sub">Observe. Investigate. Verify. &nbsp;|&nbsp; Single-robot ROS 2 digital twin</div>
+      <div class="sub">Warehouse V2 SDF reference · ROS 2 telemetry overlay</div>
     </div>
     <div class="pill" id="connection-pill">CONNECTING TO ROS 2 ODOMETRY</div>
   </div>
@@ -44,7 +44,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050d19;col
   </div>
     <div id="fallback">The 3D scene couldn't load. Check that this browser can reach the Three.js CDN, then refresh RoboFix Edge 2.0.</div>
   <div id="bottom">
-    <div class="note">LIVE ODOMETRY DIGITAL TWIN<br>One blue robot · measured pose, heading and trajectory</div>
+    <div class="note">WAREHOUSE V2 REFERENCE MODEL<br>Telemetry is separate from static SDF geometry</div>
     <div class="hint">DRAG TO ROTATE &nbsp;·&nbsp; SCROLL TO ZOOM</div>
   </div>
 </div>
@@ -55,15 +55,17 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050d19;col
 try {
   let LIVE_ODOMETRY = {};
   const THREE = await import('three');
+  const { default: warehouse } = await import('./warehouse_geometry.js');
   const { OrbitControls } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js');
 
   const canvas = document.getElementById('scene');
   const host = document.getElementById('shell');
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x071426, 11, 27);
+  scene.background = new THREE.Color(0x18222b);
+  scene.fog = new THREE.Fog(0x18222b, 16, 40);
 
   const camera = new THREE.PerspectiveCamera(38, host.clientWidth / host.clientHeight, .1, 80);
-  camera.position.set(7.4, 5.6, 9.4);
+  camera.position.set(5.7, 5.5, 9.0);
 
   const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -75,7 +77,7 @@ try {
   renderer.toneMappingExposure = 1.22;
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 1.0, 0);
+  controls.target.set(1.0, .65, -.1);
   controls.enableDamping = true;
   controls.dampingFactor = .055;
   controls.minDistance = 5.2;
@@ -84,12 +86,14 @@ try {
   // Keep the camera stable between telemetry updates. The user can still orbit manually.
   controls.autoRotate = false;
 
-  scene.add(new THREE.HemisphereLight(0xa8d8ff, 0x101b2c, 2.2));
-  const key = new THREE.DirectionalLight(0xd6edff, 3.3);
+  scene.add(new THREE.HemisphereLight(0xe5efff, 0x43454b, 2.4));
+  const key = new THREE.DirectionalLight(0xfff0dc, 3.0);
   key.position.set(5, 9, 6); key.castShadow = true;
-  key.shadow.mapSize.set(2048,2048); scene.add(key);
-  const blue = new THREE.PointLight(0x168fff, 33, 13); blue.position.set(-4,3,2); scene.add(blue);
-  const cyan = new THREE.PointLight(0x25d9ff, 19, 10); cyan.position.set(3,3,-3); scene.add(cyan);
+  key.shadow.mapSize.set(2048,2048);
+  Object.assign(key.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:.5,far:30});
+  key.shadow.bias=-.0004; scene.add(key);
+  const blue = new THREE.PointLight(0xe1f0ff, 10, 13); blue.position.set(-4,3,2); scene.add(blue);
+  const cyan = new THREE.PointLight(0xffe2b8, 12, 10); cyan.position.set(3,3,-3); scene.add(cyan);
 
   const mat = (color, metalness=.45, roughness=.34, emissive=0x000000) =>
     new THREE.MeshStandardMaterial({color, metalness, roughness, emissive, emissiveIntensity:.7});
@@ -118,7 +122,7 @@ try {
   const asphaltCanvas = document.createElement('canvas');
   asphaltCanvas.width=256; asphaltCanvas.height=256;
   const asphaltCtx=asphaltCanvas.getContext('2d');
-  asphaltCtx.fillStyle='#263442'; asphaltCtx.fillRect(0,0,256,256);
+  asphaltCtx.fillStyle='#68727a'; asphaltCtx.fillRect(0,0,256,256);
   let noiseSeed=271828;
   for(let i=0;i<7200;i++){
     noiseSeed=(noiseSeed*1664525+1013904223)>>>0;
@@ -136,10 +140,10 @@ try {
   const floorMat=new THREE.MeshStandardMaterial({color:0x9caebe,map:asphaltTexture,metalness:.04,roughness:.96});
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), floorMat);
   floor.rotation.x=-Math.PI/2; floor.position.y=-.03; floor.receiveShadow=true; scene.add(floor);
-  const grid = new THREE.GridHelper(30,60,0x17435e,0x10263a); grid.position.y=-.012; scene.add(grid);
+  const grid = new THREE.GridHelper(30,60,0x17435e,0x10263a); grid.position.y=-.012; // No decorative grid over the concrete facility.
   const arenaMat = mat(0x263c50,.7,.48);
   const arenaTexture=asphaltTexture.clone(); arenaTexture.repeat.set(7,6); arenaTexture.needsUpdate=true;
-  const arenaTop = new THREE.MeshStandardMaterial({color:0x9aabba,map:arenaTexture,metalness:.08,roughness:.94});
+  const arenaTop = new THREE.MeshStandardMaterial({color:0xa7adb0,map:arenaTexture,metalness:.08,roughness:.94});
   // Match the 14 m x 12 m SDF arena exactly: x=[-3,11], y=[-4,8].
   box(6.42,.22,5.52,arenaMat,sceneX(4),.08,sceneZ(2));
   box(6.30,.035,5.40,arenaTop,sceneX(4),.205,sceneZ(2));
@@ -147,175 +151,74 @@ try {
   for (const y of [-4,8]) box(6.18,.022,.025,edgeMat,sceneX(4),.23,sceneZ(y));
   for (const x of [-3,11]) box(.025,.022,5.25,edgeMat,sceneX(x),.23,sceneZ(2));
 
-  // Static arena walls and obstacles are aligned to the exact Gazebo SDF world coordinates.
-  const wallMat = mat(0x344d64,.72,.42);
-  const obstacleMat = mat(0x8c4d36,.48,.43,0x321006);
-  const obstacleAccent = mat(0xd18a42,.55,.34,0x4a2105);
-  const wallH = 1.2 * DISPLAY_SCALE;
-  box(14*DISPLAY_SCALE,wallH,.2*DISPLAY_SCALE,wallMat,sceneX(3.446),.23+wallH/2,sceneZ(6));
-  box(14*DISPLAY_SCALE,wallH,.2*DISPLAY_SCALE,wallMat,sceneX(3.446),.23+wallH/2,sceneZ(-6));
-  box(.2*DISPLAY_SCALE,wallH,12*DISPLAY_SCALE,wallMat,sceneX(-3.554),.23+wallH/2,sceneZ(0));
-  box(.2*DISPLAY_SCALE,wallH,12*DISPLAY_SCALE,wallMat,sceneX(10.446),.23+wallH/2,sceneZ(0));
-  const addObstacle = (x,y,w,d,h,material=obstacleMat,yaw=0) => {
-    const item=box(w*DISPLAY_SCALE,h*DISPLAY_SCALE,d*DISPLAY_SCALE,material,
-      sceneX(x),.23+h*DISPLAY_SCALE/2,sceneZ(y));
-    item.rotation.y=-yaw;
-    return item;
+  // Static visuals are generated from the actual Warehouse V2 file, including
+  // racks, conveyor rollers, walls and floor paint. SDF Z-up meters are mapped
+  // to Three.js Y-up coordinates. No synthetic navigation obstacles are added.
+  const platformY=.23;
+  const facility = new THREE.Group();
+  facility.position.set(sceneX(0),platformY,sceneZ(0));
+  facility.scale.setScalar(DISPLAY_SCALE);
+  scene.add(facility);
+  // Reflect the SDF Y and Z axes when mapping into the existing scene coordinates.
+  const basis = new THREE.Matrix4().set(1,0,0,0, 0,0,1,0, 0,1,0,0, 0,0,0,1);
+  const toScenePose = p => {
+    const sdf = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p[3],p[4],p[5],'ZYX'));
+    sdf.setPosition(p[0],p[1],p[2]);
+    return basis.clone().multiply(sdf).multiply(basis);
   };
-  addObstacle(8.75,-1.0,.65,.65,1.3,obstacleAccent);
-
-  // GTA-inspired industrial test-facility dressing. Every item below is visual-only:
-  // it does not add collision geometry, sensor returns, or navigation obstacles.
-  const paintWhite = new THREE.MeshStandardMaterial({color:0xd5e1e9,roughness:.88,metalness:.02});
-  const paintYellow = new THREE.MeshStandardMaterial({color:0xf2b64b,roughness:.88,metalness:.02,emissive:0x5a2d00,emissiveIntensity:.12});
-  const paintCyan = new THREE.MeshStandardMaterial({color:0x37bce9,roughness:.72,metalness:.12,emissive:0x073c5b,emissiveIntensity:.2});
-  function floorLine(x1,y1,x2,y2,width,material){
-    const dx=x2-x1, dy=y2-y1, length=Math.hypot(dx,dy);
-    const stripe=box(length*DISPLAY_SCALE,.009,width*DISPLAY_SCALE,material,
-      sceneX((x1+x2)/2),.232,sceneZ((y1+y2)/2));
-    stripe.rotation.y=-Math.atan2(dy,dx);
-    return stripe;
-  }
-  // Perimeter safety lines and a broken centre guide line.
-  floorLine(-2.55,-3.62,10.55,-3.62,.075,paintCyan);
-  floorLine(-2.55,7.62,10.55,7.62,.075,paintCyan);
-  floorLine(-2.55,-3.62,-2.55,7.62,.075,paintCyan);
-  floorLine(10.55,-3.62,10.55,7.62,.075,paintCyan);
-  for(let x=-1.8;x<10.1;x+=1.22) floorLine(x,-2.55,x+.62,-2.55,.055,paintYellow);
-
-  // Loading bay 01 and its striped keep-clear approach zone.
-  floorLine(7.55,4.05,10.12,4.05,.07,paintWhite);
-  floorLine(7.55,4.05,7.55,7.18,.07,paintWhite);
-  floorLine(10.12,4.05,10.12,7.18,.07,paintWhite);
-  for(let x=7.72;x<=9.92;x+=.31) floorLine(x,4.35,x,5.72,.075,paintYellow);
-  // Pedestrian crossing near the inspection side of the facility.
-  for(let x=.20;x<=1.55;x+=.22) floorLine(x,4.35,x,5.32,.105,paintWhite);
-
-  // North-wall roller doors and a backlit facility sign.
-  const doorMat=mat(0x122b42,.72,.38);
-  const doorRib=mat(0x52718b,.65,.42);
-  function rollerDoor(worldX){
-    box(1.72*DISPLAY_SCALE,.76*DISPLAY_SCALE,.035,doorMat,
-      sceneX(worldX),.42,sceneZ(7.78));
-    for(let i=0;i<7;i++){
-      box(1.64*DISPLAY_SCALE,.012,.018,doorRib,
-        sceneX(worldX),.255+i*.046,sceneZ(7.755));
+  const materials = new Map();
+  function addSdfVisual(item,parent){
+    const colorKey=item.color.join(',');
+    if(!materials.has(colorKey)){
+      const color=new THREE.Color().setRGB(...item.color);
+      materials.set(colorKey,new THREE.MeshStandardMaterial({color,roughness:.63,metalness:.16}));
     }
-    box(1.82*DISPLAY_SCALE,.035,.055,edgeMat,
-      sceneX(worldX),.79,sceneZ(7.75));
-    box(.045,.82*DISPLAY_SCALE,.055,silver,
-      sceneX(worldX-1.0),.42,sceneZ(7.75));
-    box(.045,.82*DISPLAY_SCALE,.055,silver,
-      sceneX(worldX+1.0),.42,sceneZ(7.75));
-  }
-  rollerDoor(-.65); rollerDoor(4.0); rollerDoor(8.25);
-  const signCanvas=document.createElement('canvas');
-  signCanvas.width=768; signCanvas.height=160;
-  const signCtx=signCanvas.getContext('2d');
-  signCtx.fillStyle='#06192b'; signCtx.fillRect(0,0,768,160);
-  signCtx.strokeStyle='#36b9f2'; signCtx.lineWidth=7; signCtx.strokeRect(5,5,758,150);
-  signCtx.fillStyle='#50c8ff'; signCtx.font='bold 42px Arial'; signCtx.fillText('ROBOFIX  /  AUTONOMY TEST FACILITY',28,68);
-  signCtx.fillStyle='#c3d8e8'; signCtx.font='bold 23px Arial'; signCtx.fillText('ROS 2  •  SLAM  •  NAV2  •  HUMAN-SUPERVISED ROBOTICS',30,113);
-  const signTexture=new THREE.CanvasTexture(signCanvas);
-  signTexture.colorSpace=THREE.SRGBColorSpace;
-  const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.55,.53),
-    new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
-  signMesh.position.set(sceneX(4),.69,sceneZ(7.73)); scene.add(signMesh);
-
-  // Wall ribs and corner beacons add depth without changing the physical world.
-  const wallRibMat=mat(0x58738b,.78,.34);
-  for(const x of [-2.4,-1.2,0,1.2,2.4,3.6,4.8,6,7.2,8.4,9.6,10.4]){
-    box(.035,.46,.035,wallRibMat,sceneX(x),.47,sceneZ(7.88));
-  }
-  const perimeterBeaconMat = new THREE.MeshStandardMaterial({color:0x42caff,emissive:0x087db9,emissiveIntensity:1.8});
-  for(const [x,y] of [[-2.45,-3.3],[10.35,-3.3],[-2.45,7.25],[10.35,7.25]]){
-    cyl(.045,.06,.58,dark,sceneX(x),.29,sceneZ(y),scene,20);
-    sphere(.105,perimeterBeaconMat,sceneX(x),.62,sceneZ(y),scene);
+    const [a,b,c]=item.size;
+    const geometry=item.kind==='box' ? new THREE.BoxGeometry(a,c,b) :
+      item.kind==='cylinder' ? new THREE.CylinderGeometry(a,a,b,24) :
+      new THREE.SphereGeometry(a,20,12);
+    const mesh = new THREE.Mesh(geometry,materials.get(colorKey));
+    mesh.name=item.model+'/'+item.name;
+    const transform=new THREE.Matrix4();
+    for(const p of item.poses) transform.multiply(toScenePose(p));
+    mesh.matrixAutoUpdate=false;
+    mesh.matrix.copy(transform);
+    mesh.castShadow=item.model!=='arena_visual_dressing';
+    mesh.receiveShadow=true;
+    parent.add(mesh);
   }
 
-  // Digital-twin robot geometry follows the single-robot Gazebo SDF:
-  // one rectangular chassis, two differential-drive wheels, one rear caster,
-  // and the real front-mounted 2D LiDAR. No gripper/manipulator is implied.
-  const rover = new THREE.Group(); scene.add(rover);
-  rover.position.set(-.8,.23,-1.0);
+  for(const item of warehouse.objects) addSdfVisual(item,facility);
+
+  // Display-only industrial exterior behind the simulated boundary. These
+  // elements are not sensor returns and remain outside the navigation arena.
+  const architecture=mat(0x68747b,.25,.68), steel=mat(0x34424e,.68,.43);
+  const door=mat(0x3c4651,.55,.60), lamp=new THREE.MeshStandardMaterial({
+    color:0xf5f0d9,emissive:0xfff0c4,emissiveIntensity:1.4,roughness:.6});
+  box(6.5,1.73,.13,architecture,sceneX(4),.85,sceneZ(8.55));
+  for(const x of [-2.7,.7,4.1,7.5,10.7]){
+    box(.09,1.73,.16,steel,sceneX(x),.85,sceneZ(8.38));
+    box(.73,.035,.17,lamp,sceneX(x),1.67,sceneZ(8.38));
+  }
+  for(const x of [-.8,3.4,7.7]){
+    box(.91,1.0,.035,door,sceneX(x),.58,sceneZ(8.33));
+    for(let i=0;i<12;i++) box(.87,.015,.035,steel,sceneX(x),.11+i*.078,sceneZ(8.29));
+  }
+  box(6.55,.09,.12,steel,sceneX(4),1.78,sceneZ(8.48));
+
+  // Render the original robot from the same SDF visual hierarchy.
+  const rover = new THREE.Group();
+  scene.add(rover);
+  const spawn=warehouse.robot_spawn;
+  rover.position.set(sceneX(spawn[0]),platformY+spawn[2]*DISPLAY_SCALE,sceneZ(spawn[1]));
   rover.scale.setScalar(DISPLAY_SCALE);
-
-  const chassisShell=mat(0x123c63,.72,.30,0x03182c);
-  const chassisTop=mat(0x1c6b9c,.68,.27,0x062b48);
-  const edgeTrim=mat(0x8db4c9,.78,.25);
-  const bumperMat=mat(0x0b1724,.42,.48);
-  const wheelHub=mat(0x6d91a9,.82,.25);
-  const chassis=box(2.01142,.568726,1.0,chassisShell,-.151427,.175,0,rover);
-  box(1.72,.075,.78,chassisTop,-.12,.485,0,rover);
-  box(1.85,.035,.86,bumperMat,-.151,.51,0,rover);
-  // Front and rear impact rails.
-  box(.10,.17,1.08,edgeTrim,.86,.12,0,rover);
-  box(.10,.17,1.08,edgeTrim,-1.16,.12,0,rover);
-  box(.045,.075,.72,cyanMat,.92,.18,0,rover);
-  // Two drive wheels at the SDF wheel-link locations (not four decorative wheels).
-  for (const z of [-.625029,.625029]) {
-    const wheel=cyl(.30,.30,.12,rubber,.554283,.075,z,rover,48);
-    const hub=cyl(.135,.135,.125,wheelHub,.554283,.075,z,rover,36);
-    const hubInset=cyl(.065,.065,.13,chassisTop,.554283,.075,z,rover,28);
-    for(let i=0;i<8;i++){
-      const angle=i*Math.PI/4;
-      const stud=sphere(.016,cyanMat,.554283+Math.cos(angle)*.105,.075+Math.sin(angle)*.105,z+(z>0?.064:-.064),rover);
-    }
-  }
-  // Rear passive caster, matching the SDF's spherical caster link.
-  sphere(.20,rubber,-.957138,.0,0,rover);
-  // Low-profile LiDAR deck; sensor location corresponds to vehicle_blue/lidar_link.
-  box(.72,.075,.56,edgeTrim,.30,.50,0,rover);
-  cyl(.275,.275,.10,bumperMat,.65,.565,0,rover,48);
-  cyl(.235,.235,.105,cyanMat,.65,.64,0,rover,48);
-  cyl(.19,.19,.032,chassisShell,.65,.71,0,rover,48);
-  const lidarRing = new THREE.Mesh(new THREE.TorusGeometry(.23,.012,8,56),cyanMat);
-  lidarRing.rotation.x=Math.PI/2; lidarRing.position.set(.65,.66,0); rover.add(lidarRing);
-  // A short status mast is visual-only; all range points below remain real LaserScan data.
-  cyl(.035,.045,.22,chassisShell,-.68,.62,0,rover,24);
-  sphere(.065,cyanMat,-.68,.75,0,rover);
-
-  // Transparent diagnostic hologram panels.
-
-  // Transparent diagnostic hologram panels.
-  function panelTexture(title, rows, accent='#51c7ff'){
-    const c=document.createElement('canvas'); c.width=512; c.height=300;
-    const g=c.getContext('2d');
-    g.fillStyle='rgba(5,17,33,.90)'; g.fillRect(0,0,512,300);
-    g.strokeStyle=accent; g.lineWidth=3; g.strokeRect(2,2,508,296);
-    g.fillStyle=accent; g.font='bold 23px Arial'; g.fillText(title,24,43);
-    g.strokeStyle='rgba(91,176,231,.35)'; g.beginPath();g.moveTo(24,60);g.lineTo(488,60);g.stroke();
-    rows.forEach((row,i)=>{
-      const y=99+i*43; g.fillStyle='#d9edff';g.font='17px Arial';g.fillText(row,25,y);
-      g.fillStyle=accent;g.fillRect(25,y+10,Math.max(45,300-i*48),4);
-    });
-    return new THREE.CanvasTexture(c);
-  }
-  function hologram(title, rows, x,y,z, rotationY=0){
-    const texture=panelTexture(title,rows);
-    const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,opacity:.86,side:THREE.DoubleSide,depthWrite:false});
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.75,1.02),material);
-    mesh.position.set(x,y,z);mesh.rotation.y=rotationY;scene.add(mesh);return mesh;
-  }
-  hologram('ROS 2 / GRAPH',['NODE DISCOVERY','TOPIC INSPECTION','BRIDGE STATUS'],-2.85,2.15,-1.55,.32);
-  hologram('GAZEBO / TELEMETRY',['ODOMETRY STREAMS','FREQUENCY CHECK','REAL-TIME FACTOR'],2.70,2.25,-1.40,-.34);
-  hologram('ROBOFIX / AI',['INCIDENT EVIDENCE','LOCAL MODEL REVIEW','HUMAN APPROVAL'],2.95,1.05,.05,-.50);
-
-  // Work-cell light bars and floating scan particles.
-  const beaconMat = new THREE.MeshStandardMaterial({color:0x31caff,emissive:0x087db9,emissiveIntensity:2});
-  for(const [x,z] of [[-2.45,-1.6],[2.15,-1.6],[-2.45,1.55],[2.15,1.55]]){
-    cyl(.045,.045,.42,navy,x,.49,z,scene,20);
-    sphere(.09,beaconMat,x,.73,z,scene);
-  }
-  const particleGeometry=new THREE.BufferGeometry();
-  const particlePositions=[];
-  for(let i=0;i<95;i++) particlePositions.push((Math.random()-.5)*9,Math.random()*3.8,(Math.random()-.5)*7);
-  particleGeometry.setAttribute('position',new THREE.Float32BufferAttribute(particlePositions,3));
-  const particles=new THREE.Points(particleGeometry,new THREE.PointsMaterial({color:0x5abfff,size:.025,transparent:true,opacity:.52}));scene.add(particles);
+  rover.rotation.y=-spawn[5];
+  for(const item of warehouse.robot_objects) addSdfVisual(item,rover);
 
   // Live scan returns are rendered from sensor_msgs/LaserScan, never a scripted sweep.
   const scanGroup = new THREE.Group();
-  scanGroup.position.set(.65, .72, 0.0);
+  scanGroup.matrixAutoUpdate=false;
+  for(const p of warehouse.lidar_poses) scanGroup.matrix.multiply(toScenePose(p));
   rover.add(scanGroup);
   const scanGeometry = new THREE.BufferGeometry();
   const scanMaterial = new THREE.PointsMaterial({color:0x43ddff,size:.045,transparent:true,opacity:.92,depthWrite:false});
@@ -332,7 +235,7 @@ try {
     const scale = 1.0;
     for (const point of scan.points) {
       if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) continue;
-      coordinates.push(point[0] * scale, .015, point[1] * scale);
+      coordinates.push(point[0] * scale, 0, point[1] * scale);
     }
     scanGeometry.setAttribute('position', new THREE.Float32BufferAttribute(coordinates, 3));
     scanGeometry.computeBoundingSphere();
@@ -340,7 +243,6 @@ try {
   }
   updateLiveLidar(LIVE_ODOMETRY.lidar || {});
 
-  const clock = new THREE.Clock();
   function resize(){
     const w=host.clientWidth,h=host.clientHeight;
     camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
@@ -350,11 +252,11 @@ try {
     if (!state || !['LIVE','STALE'].includes(state.status)) return;
     if (![state.position_x_m,state.position_y_m,state.yaw_rad].every(Number.isFinite)) return;
     const scale = LIVE_ODOMETRY.display_scale || 0.45;
-    const targetX = -.8 + state.position_x_m * scale;
-    const targetZ = laneZ + state.position_y_m * scale;
+    const targetX = sceneX(spawn[0]) + state.position_x_m * scale;
+    const targetZ = sceneZ(spawn[1]) + state.position_y_m * scale;
     robot.position.x += (targetX - robot.position.x) * .16;
     robot.position.z += (targetZ - robot.position.z) * .16;
-    const targetYaw = -state.yaw_rad;
+    const targetYaw = -spawn[5]-state.yaw_rad;
     const yawDelta = Math.atan2(Math.sin(targetYaw - robot.rotation.y), Math.cos(targetYaw - robot.rotation.y));
     robot.rotation.y += yawDelta * .16;
   }
@@ -398,11 +300,11 @@ try {
     }
     if (note){
       if (b.status === 'LIVE') {
-        note.textContent = 'BLUE ROBOT: ' + b.motion_state + ' — ' + b.motion_explanation + ' Pose and velocity are from the latest nav_msgs/Odometry sample.';
+        note.textContent = 'BLUE ROBOT: ' + b.motion_state + ' — ' + b.motion_explanation + ' Pose and velocity are from the latest nav_msgs/Odometry sample. Warehouse geometry is a static SDF reference, not live world verification.';
       } else if (b.status === 'STALE') {
-        note.textContent = 'BLUE ROBOT: showing the last valid odometry pose; the latest sample could not be collected.';
+        note.textContent = 'Last valid odometry pose; static warehouse reference, no fresh odometry.';
       } else {
-        note.textContent = 'BLUE ROBOT: no valid odometry sample; no motion is inferred.';
+        note.textContent = 'Static warehouse reference; no valid odometry sample. No motion is inferred.';
       }
     }
   }
@@ -426,7 +328,7 @@ try {
     const samples = (LIVE_ODOMETRY.trajectories || {})[key] || [];
     if (samples.length < 2) return;
     const scale = LIVE_ODOMETRY.display_scale || DISPLAY_SCALE;
-    const points = samples.map(([x,y]) => new THREE.Vector3(-.8 + x*scale, .245, laneZ + y*scale));
+    const points = samples.map(([x,y]) => new THREE.Vector3(sceneX(spawn[0])+x*scale, .245, sceneZ(spawn[1])+y*scale));
     const geometry = new THREE.BufferGeometry().setFromPoints(points);
     const material = new THREE.LineBasicMaterial({color, transparent:true, opacity:.82});
     const line = new THREE.Line(geometry, material);
@@ -454,13 +356,11 @@ try {
 
   function animate(){
     requestAnimationFrame(animate);
-    const t=clock.getElapsedTime();
     const blueState = LIVE_ODOMETRY.blue || {};
     updateVehiclePose(rover, blueState, -1.0);
     setVehicleReadout('blue', blueState);
     updateExplanation();
-    // Robot pose and LiDAR returns are sensor-driven; only ambient particles are decorative.
-    particles.rotation.y=t*.008;
+    // Robot pose and LiDAR returns are sensor-driven.
     controls.update();renderer.render(scene,camera);
   }
   animate();

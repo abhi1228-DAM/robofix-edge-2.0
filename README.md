@@ -96,13 +96,24 @@ The workflow uses real local diagnostic tools, but it is **human-supervised**. T
 ### AutoFleet-Edge research bridge
 A read-only bridge imports and summarises AutoFleet navigation experiment CSV records. It does not publish ROS messages or modify AutoFleet records.
 
+## Warehouse V2 research facility (feature branch)
+
+This branch adds the warehouse SDF, an independently verified startup workflow and an SDF-derived 3D dashboard reference scene. The launcher checks the loaded warehouse models, unique simulation server and synchronized ROS timestamps instead of relying on topic names alone. It sends no navigation goal.
+
+```bash
+bash simulation/start_warehouse_v2.sh --restart
+```
+
+See [Warehouse V2 verification and limitations](docs/WAREHOUSE_V2_VERIFICATION.md) for reproducible checks, freshness handling and the distinction between static geometry and live telemetry. Existing historical results below refer to the original arena, not Warehouse V2.
+
 ## Latest verified evidence
 
 **Regression suite rerun: 5 December 2026**
 
     PYTHONPATH=. .venv/bin/python -m pytest -q tests --import-mode=importlib
 
-    119 passed in 0.33s
+    # Historical report: 119 was previously documented; later baseline run observed 112.
+    # Rerun the suite for the actual current count.
 
 **Latest supervised exploration snapshot: 4 December 2026**
 

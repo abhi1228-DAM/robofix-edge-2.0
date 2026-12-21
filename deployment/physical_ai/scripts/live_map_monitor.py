@@ -64,7 +64,7 @@ def main() -> int:
                 map_data = data.get("map") or {}
                 scan_data = data.get("scan") or {}
                 node.get_logger().info(
-                    "Dashboard snapshot live: "
+                    f"Dashboard snapshot {data.get('status', 'UNKNOWN')}: "
                     f"map={map_data.get('source_width')}x{map_data.get('source_height')}, "
                     f"LiDAR={scan_data.get('valid_count')}/{scan_data.get('sample_count')}, "
                     f"robot_tf={bool(data.get('tf', {}).get('map_to_drive_axle'))}"
